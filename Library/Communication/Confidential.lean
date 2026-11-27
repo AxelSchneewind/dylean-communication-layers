@@ -32,28 +32,27 @@ instance : Repr CommunicationCompromiseEvent where
 
 end Compromise
 
+section compromise
+
+variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+
 public
 def compromiseParticipant
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
   (participant : Participant): Traceful Unit := do
   ProtocolEvent.logEvent (Compromise.CommunicationCompromiseEvent.mk participant)
 
 @[expose]
 public
 def participantCompromisedAt
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
   (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
     := tr.EventLoggedAt (Compromise.CommunicationCompromiseEvent.mk participant) i
 
 public
 def participantCompromised
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
   (tr : ExecTrace) (participant : Participant) : Prop
     := ∃i, participantCompromisedAt tr participant i
 
+end compromise
 
 
 public
@@ -213,6 +212,9 @@ grind_pattern [grind_later] CommunicationInvariants.confidential_later =>
 tr1 ≤ tr2, CommunicationInvariants.confidential tr1 sender receiver payload
 
 
+-- Label to represent compromising a participants communication.
+-- If this label is corrupt, all messages sent to this participant
+-- can be read.
 public
 def CommunicationLabel
   [ExecTraceTypes]
