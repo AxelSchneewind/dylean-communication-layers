@@ -66,8 +66,7 @@ variable [HasBytesInvariants]
 
 section Labels
 
-variable
-  [ExecTraceTypes]
+variable [ExecTraceTypes]
 
 public
 def single_message_send_state_label
@@ -84,22 +83,26 @@ variable
   [ExecTraceTypes.Has (PersistentLocalState.Compromise.ExecEntryT single_message_send_state)]
   [ExecTraceTypes.Has (PersistentLocalState.Compromise.ExecEntryT single_message_receive_state)]
 
-public abbrev single_message_state_label (sender receiver: Participant) (msg : single_message) : Label :=
+public
+abbrev single_message_state_label (sender receiver: Participant) (msg : single_message) : Label :=
     (single_message_send_state_label sender receiver msg).join
     (single_message_receive_state_label receiver msg)
 
-public abbrev single_message_label
+public
+abbrev single_message_label
   (sender receiver : Participant) (msg : single_message) : Label :=
       (Communication.Confidential.CommunicationLabel receiver).join
       (single_message_state_label sender receiver msg)
 
-public theorem single_message_label_canflow_send_state
+public
+theorem single_message_label_canflow_send_state
   : (single_message_label sender receiver msg).canFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
   := by
     simp[Label.canFlow, single_message_label, single_message_state_label, single_message_send_state_label]
     grind
 
-public theorem single_message_label_canflow_receive_state
+public
+theorem single_message_label_canflow_receive_state
   : (single_message_label sender receiver msg).canFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
   := by
     simp[Label.canFlow, single_message_label, single_message_state_label, single_message_send_state_label]
@@ -153,21 +156,14 @@ instance
 
 -- State Invariants
 instance single_message_send_state.Invariant : PersistentLocalState.CompromisableLocalStateInv single_message_send_state where
-    invariant me st tr :=
-        let msg := st.msg
-        let receiver := st.receiver
-        (
-          IsWellFormed (Bytes.KnowableBy (single_message_label me receiver msg)) st tr ∧
-          (single_message_label me receiver msg) = (msg.payload.label tr)
-        )
-    invariant_later := by
-      grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.Confidential.participantCompromised_le]
+    invariant me st tr := let msg := st.msg; let receiver := st.receiver
+        IsWellFormed (Bytes.KnowableBy (single_message_label me receiver msg)) st tr ∧
+        (single_message_label me receiver msg) = (msg.payload.label tr)
+    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.Confidential.participantCompromised_le]
     invariant_implies_KnowableBy me st tr := by
       intro inv
       simp [single_message_send_state.IsWellFormed_eq]
       simp [single_message_send_state.IsWellFormed_eq] at inv
-      simp [Bytes.KnowableBy]
-      simp [Bytes.KnowableBy] at inv
       obtain ⟨ h_eq, inv ⟩ := inv
       refine ⟨ ?_, ?_ ⟩
       . grind
@@ -177,12 +173,10 @@ instance single_message_send_state.Invariant : PersistentLocalState.Compromisabl
       done
 
 instance single_message_receive_state.Invariant : PersistentLocalState.CompromisableLocalStateInv single_message_receive_state where
-    invariant me st tr :=
-        let msg := st.msg
+    invariant me st tr := let msg := st.msg
         (msg.payload.Publishable tr ∨
         IsWellFormed (Bytes.KnowableBy (single_message_receive_state_label me msg)) st tr)
-    invariant_later := by
-      grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.Confidential.participantCompromised_le]
+    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.Confidential.participantCompromised_le]
     invariant_implies_KnowableBy me st tr := by
       intro inv
       simp [single_message_receive_state.IsWellFormed_eq]
@@ -197,47 +191,37 @@ instance single_message_receive_state.Invariant : PersistentLocalState.Compromis
 
 
 -- Event Invariants
-instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_message_send_event)
-where
+instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_message_send_event) where
   invariant tr ev := ev.msg.payload.Invariant tr ∧
     (ev.msg.payload.label tr) = (single_message_label ev.sender ev.receiver ev.msg)
 
 
 -- we don't know where the message came from
-instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event)
-where
+instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event) where
   invariant tr ev :=
-    ev.msg.payload.Publishable tr ∨ (
-      ev.msg.payload.Invariant tr ∧
-      (ev.msg.payload.label tr).canFlow (single_message_receive_state_label ev.receiver ev.msg) tr.erase
-    )
+      ev.msg.payload.Publishable tr ∨
+      ev.msg.payload.KnowableBy (single_message_receive_state_label ev.receiver ev.msg) tr
 
 
 -- monotonicity
 theorem single_message_send_state_inv_imp_Invariant
   (tr : ProofTrace) (participant: Participant) (st: single_message_send_state)
   : PersistentLocalState.LocalStateInv.invariant participant st tr → st.msg.payload.Invariant tr
-:= by
-  simp [PersistentLocalState.LocalStateInv.invariant]
-  grind
+:= by simp [PersistentLocalState.LocalStateInv.invariant]; grind
 
 grind_pattern [grind_later] single_message_send_state_inv_imp_Invariant => PersistentLocalState.LocalStateInv.invariant participant st tr
 
 theorem single_message_send_event_inv_imp_Invariant
   (tr : ProofTrace) (st: single_message_send_event)
   : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
-:= by
-  simp [ProtocolEvent.EventInv.invariant]
-  grind
+:= by simp [ProtocolEvent.EventInv.invariant]; grind
 
 grind_pattern [grind_later] single_message_send_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
 
 theorem single_message_receive_event_inv_imp_Invariant
   (tr : ProofTrace) (st: single_message_receive_event)
   : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
-:= by
-  simp [ProtocolEvent.EventInv.invariant]
-  grind
+:= by simp [ProtocolEvent.EventInv.invariant]; grind
 
 grind_pattern [grind_later] single_message_receive_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
 
@@ -408,11 +392,5 @@ end
   receive_message,
 
 end Reachability
-
-section LabelLemma
-
-variable [HasTraceInvariant]
-
-end LabelLemma
 
 end DY.Example.SingleConfMessage

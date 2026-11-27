@@ -70,13 +70,8 @@ variable [HasBytesInvariants]
 
 -- State Invariants
 instance single_message_state.Invariant : PersistentLocalState.CompromisableLocalStateInv single_message_state where
-    invariant me st tr :=
-        let msg := st.msg
-        let sender := st.sender
-        msg.payload.Invariant tr ∧
-        msg.payload.Publishable tr ∧
-        Comparse.IsWellFormed Bytes.Publishable st tr ∧
-        (
+    invariant me st tr := let msg := st.msg; let sender := st.sender
+        Comparse.IsWellFormed Bytes.Publishable st tr ∧ (
           tr.erase.EventLogged ({ sender:=st.sender, msg:=st.msg } : single_message_send_event)
           ∨ Communication.Authenticated.participantCompromised tr.erase st.sender
         )
@@ -84,16 +79,11 @@ instance single_message_state.Invariant : PersistentLocalState.CompromisableLoca
     invariant_implies_KnowableBy me st tr := by grind[canFlowTrans]
 
 -- Event Invariants
-instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_message_send_event)
-where
-  invariant tr ev :=
-    Bytes.Publishable ev.msg.payload tr
+instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_message_send_event) where
+  invariant tr ev := Bytes.Publishable ev.msg.payload tr
 
-instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event)
-where
-  invariant tr ev :=
-    Bytes.Publishable ev.msg.payload tr
-    ∧ (
+instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event) where
+  invariant tr ev := Bytes.Publishable ev.msg.payload tr ∧ (
       tr.erase.EventLogged ({ sender:=ev.sender, msg:=ev.msg } : single_message_send_event )
       ∨ Communication.Authenticated.participantCompromised tr.erase ev.sender
     )
@@ -110,27 +100,21 @@ instance : Communication.Authenticated.CommunicationInvariants where
 theorem single_message_state_inv_imp_Invariant
   (tr : ProofTrace) (participant: Participant) (st: single_message_state)
   : PersistentLocalState.LocalStateInv.invariant participant st tr → st.msg.payload.Invariant tr
-:= by
-  simp [PersistentLocalState.LocalStateInv.invariant]
-  grind
+:= by simp [PersistentLocalState.LocalStateInv.invariant]; grind
 
 grind_pattern [grind_later] single_message_state_inv_imp_Invariant => PersistentLocalState.LocalStateInv.invariant participant st tr
 
 theorem single_message_send_event_inv_imp_Invariant
   (tr : ProofTrace) (st: single_message_send_event)
   : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
-:= by
-  simp [ProtocolEvent.EventInv.invariant]
-  grind
+:= by simp [ProtocolEvent.EventInv.invariant]; grind
 
 grind_pattern [grind_later] single_message_send_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
 
 theorem single_message_receive_event_inv_imp_Invariant
   (tr : ProofTrace) (st: single_message_receive_event)
   : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
-:= by
-  simp [ProtocolEvent.EventInv.invariant]
-  grind
+:= by simp [ProtocolEvent.EventInv.invariant]; grind
 
 grind_pattern [grind_later] single_message_receive_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
 
@@ -148,7 +132,6 @@ class HasTraceInvariant extends HasBytesInvariants where
   [traceInv4: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_send_event)]
   [traceInv5: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_receive_event)]
   [traceInv6: TraceInvariant.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_state)]
-  -- [higher_level_preds: Communication.Authenticated.CommunicationInvariants]
   [attBaseThm: BaseAttackerKnowledgeTheorem]
   [attThm: AttackerKnowledgeTheorem]
 
