@@ -22,8 +22,6 @@ structure CommunicationCompromiseEvent where
 
 #combine into ExecEntryT, baseAttackerKnowledge from ProtocolEvent CommunicationCompromiseEvent
 
-#check ProtocolEvent.ExecEntryT CommunicationCompromiseEvent
-
 end Compromise
 
 section compromise
@@ -31,20 +29,17 @@ section compromise
 variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
 
 public
-def compromiseParticipant
-  (participant : Participant): Traceful Unit := do
+def compromiseParticipant (participant : Participant): Traceful Unit := do
   ProtocolEvent.logEvent (Compromise.CommunicationCompromiseEvent.mk participant)
 
 @[expose]
 public
-def participantCompromisedAt
-  (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
-    := tr.EventLoggedAt (Compromise.CommunicationCompromiseEvent.mk participant) i
+def participantCompromisedAt (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
+  := tr.EventLoggedAt (Compromise.CommunicationCompromiseEvent.mk participant) i
 
 public
-def participantCompromised
-  (tr : ExecTrace) (participant : Participant) : Prop
-    := ∃i, participantCompromisedAt tr participant i
+def participantCompromised (tr : ExecTrace) (participant : Participant) : Prop
+  := ∃ i, participantCompromisedAt tr participant i
 
 end compromise
 
@@ -70,23 +65,17 @@ def baseAttackerKnowledge [ExecTraceTypes]: SubBaseAttackerKnowledge ExecEntryT 
 variable [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
 
 public
-def sendAuthenticatedAttacker
-  (sender receiver : Participant) (msg: Bytes): Traceful Nat :=
-  do
+def sendAuthenticatedAttacker (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
   let entry: ExecEntryT := {sender, receiver, payload:=msg}
   appendEntry entry
 
 public
-def sendAuthenticated
-  (sender receiver : Participant) (msg: Bytes): Traceful Nat :=
-  do
+def sendAuthenticated (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
   let entry: ExecEntryT := {sender, receiver, payload:=msg}
   appendEntry entry
 
 public
-def receiveAuthenticated
-  (sender : Participant) (handle: Nat): Traceful Bytes :=
-  do
+def receiveAuthenticated (sender : Participant) (handle: Nat): Traceful Bytes := do
   let entry: ExecEntryT ← getEntryExtended handle
   guard (entry.sender = sender)
   return entry.payload
@@ -94,12 +83,12 @@ def receiveAuthenticated
 
 
 -- definitions like MessageSentAt from Network.lean
-@[expose]
+@[expose, grind]
 public
 def authenticatedMessageSentAt (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat) :=
-  tr.at? i = some (ExecEntryT.mk bytes sender receiver)
+  tr.at? i = some ({payload:=bytes, sender, receiver} : ExecEntryT)
 
-@[expose, simp]
+@[expose, simp, grind]
 public
 def authenticatedMessageSent (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) :=
   exists i, authenticatedMessageSentAt tr sender receiver bytes i
@@ -109,9 +98,7 @@ theorem authenticatedMessageSentAt_le (tr1 tr2 : ExecTrace) (sender receiver : P
   : tr1 ≤ tr2
     → authenticatedMessageSentAt tr1 sender receiver bytes i
     → authenticatedMessageSentAt tr2 sender receiver bytes i
-  := by
-    unfold authenticatedMessageSentAt
-    grind[Trace.at?_le]
+  := by unfold authenticatedMessageSentAt; grind[Trace.at?_le]
 
 grind_pattern [grind_later] authenticatedMessageSentAt_le =>
 tr1 ≤ tr2, authenticatedMessageSentAt tr1 sender receiver bytes i
@@ -122,9 +109,7 @@ theorem authenticatedMessageSentAt_le' (tr1 tr2 : ExecTrace) (sender receiver : 
     → authenticatedMessageSentAt tr2 sender receiver bytes i
     → i < tr1.length
     → authenticatedMessageSentAt tr1 sender receiver bytes i
-  := by
-      unfold authenticatedMessageSentAt
-      grind[Trace.at?_eq_some]
+  := by unfold authenticatedMessageSentAt; grind[Trace.at?_eq_some]
 
 grind_pattern [grind_later] authenticatedMessageSentAt_le' =>
 tr1 ≤ tr2, i < tr1.length, authenticatedMessageSentAt tr1 sender receiver bytes i
@@ -142,6 +127,45 @@ theorem authenticatedMessageSent_le (tr1 tr2 : ExecTrace) (sender receiver : Par
 grind_pattern [grind_later] authenticatedMessageSent_le =>
 tr1 ≤ tr2, authenticatedMessageSent tr1 sender receiver bytes
 
+
+section AttackerKnows
+
+variable
+    [BaseAttackerKnowledge] [AttackerKnowledge]
+    [BaseAttackerKnowledge.Has baseAttackerKnowledge]
+
+@[grind .]
+public
+theorem authenticatedMessageSentAt_implies_attackerKnows
+    {tr : ExecTrace} {sender receiver : Participant} {bytes : Bytes} {i : Nat}
+  : authenticatedMessageSentAt tr sender receiver bytes i
+    → bytes.AttackerKnows tr
+  := by
+    intro h
+    simp[authenticatedMessageSentAt] at h
+    apply Bytes.AttackerKnows.prove_from_base
+    apply Trace.prove_BaseAttackerKnows baseAttackerKnowledge
+    . exact h
+    . grind[baseAttackerKnowledge]
+
+@[grind .]
+public
+theorem authenticatedMessageSent_implies_attackerKnows
+    {tr : ExecTrace} {sender receiver : Participant} {bytes : Bytes}
+  : authenticatedMessageSent tr sender receiver bytes
+    → bytes.AttackerKnows tr
+  := by
+    intro h
+    simp[authenticatedMessageSent, authenticatedMessageSentAt] at h
+    obtain ⟨ i, h ⟩ := h
+    apply Bytes.AttackerKnows.prove_from_base
+    apply Trace.prove_BaseAttackerKnows baseAttackerKnowledge
+    . exact h
+    . grind[baseAttackerKnowledge]
+
+end AttackerKnows
+
+
 variable [ExecTraceTypes.Has Compromise.ExecEntryT]
 omit [BytesFunctor]
 
@@ -150,9 +174,7 @@ theorem participantCompromisedAt_le
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
     → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
-  := by
-    unfold participantCompromisedAt
-    grind
+  := by unfold participantCompromisedAt; grind
 
 grind_pattern [grind_later] participantCompromisedAt_le =>
 tr1 ≤ tr2, participantCompromisedAt tr1 participant i
@@ -162,10 +184,7 @@ public
 theorem participantCompromised_le
   (tr1 tr2 : ExecTrace) (participant : Participant) :
     tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
-    := by
-      unfold participantCompromised
-      unfold participantCompromisedAt
-      grind
+    := by unfold participantCompromised participantCompromisedAt; grind
 
 grind_pattern [grind_later] participantCompromised_le =>
 tr1 ≤ tr2, participantCompromised tr1 participant
@@ -226,7 +245,7 @@ where
     (CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload ∨ participantCompromised tr.erase entry.sender)
 
 public
-theorem authenticatedMessageSentAt_imp_higher_layer_invariants
+theorem authenticatedMessageSentAt_imp_CommunicationInvariants
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
   [CommunicationInvariants]
   [ExecTraceTypes.Has Compromise.ExecEntryT] [ProofTraceTypes.Has Compromise.ProofEntryT] [TraceInvariant.Has Compromise.ProofEntryT]
@@ -284,13 +303,15 @@ theorem compromiseParticipant.proof
   step by simp[ProtocolEvent.EventInv.invariant]
   trivial
 
+variable
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants]
+  [CommunicationInvariants]
 
 @[instance]
 public
 theorem sendAuthenticatedAttacker.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
+  [BytesInvariantsProofs]
   [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
@@ -325,9 +346,7 @@ theorem sendAuthenticatedAttacker.proof
 @[instance]
 public
 theorem sendAuthenticated.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
+  [BytesInvariantsProofs]
   [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
@@ -363,9 +382,7 @@ theorem sendAuthenticated.proof
 @[instance]
 public
 theorem receiveAuthenticated.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
+  [BytesInvariantsProofs]
   [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
@@ -405,7 +422,9 @@ theorem receiveAuthenticated.proof
   step
   constructor
   . grind
-  . exact Or.inl ⟨ entry.receiver, by grind[authenticatedMessageSentAt, ExecEntryT] ⟩
+  . left
+    refine ⟨ entry.receiver, ?_ ⟩
+    grind[ExecEntryT]
 
 end Proof
 
