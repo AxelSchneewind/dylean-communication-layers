@@ -10,6 +10,8 @@ public meta import Library.Examples.SingleAuthMessage.Instance
 public meta import Library.Examples.SingleAuthMessage.Printing
 import Library.Examples.SingleAuthMessage.Printing
 
+import all DY.Trace.BaseAttackerKnowledge
+
 public import Library.Communication
 
 namespace DY.Example.SingleAuthMessage
@@ -59,23 +61,32 @@ theorem honestProtocolRun_preservesReachability
   grind
   grind
 
-theorem honestProtocolRun_properties:
-  let tr := (honestProtocolRun.run Trace.empty).snd.val
-  tr.Reachable reachability ∧
-  ∃ (tr1 tr2 : Nat) (msg : single_message),
-  tr1 ≤ tr2
-  ∧ tr.EventLoggedAt (single_message_send_event.mk alice msg) tr1
-  ∧ tr.EventLoggedAt (single_message_receive_event.mk alice bob msg) tr2 := by
+theorem honestProtocolRun_properties
+  : let tr := (honestProtocolRun.run Trace.empty).snd.val
+    tr.Reachable reachability ∧
+    ∃ (tr1 tr2 : Nat) (msg : single_message),
+    tr1 ≤ tr2
+    ∧ tr.EventLoggedAt (single_message_send_event.mk alice msg) tr1
+    ∧ tr.EventLoggedAt (single_message_receive_event.mk alice bob msg) tr2
+    ∧ msg.payload.AttackerKnows tr
+  := by
     intro tr
-    refine ⟨ ?_, ?_ ⟩
+    constructor
     . apply Traceful.PreservesReachability_to_Reachable honestProtocolRun_preservesReachability
       grind
     simp only[DY.Trace.EventLoggedAt_eq_getEventAt]
     let witness := match (Trace.getEventAt single_message_send_event 1 tr) with
        | some event => event.msg
        | none => single_message.mk Comparse.BytesLike.empty
-    refine ⟨ 1, 4, witness, ?_ ⟩
-    native_decide
+    refine ⟨ 1, 4, witness, ?_, ?_, ?_, ?_ ⟩
+    . native_decide
+    . native_decide
+    . native_decide
+    have sent : Communication.Authenticated.authenticatedMessageSentAt tr alice bob witness.payload 3 := by
+      simp[Communication.Authenticated.authenticatedMessageSentAt]
+      native_decide
+    exact Communication.Authenticated.authenticatedMessageSentAt_implies_attackerKnows sent
+
 
 #print axioms honestProtocolRun_properties
 
@@ -98,7 +109,6 @@ def compromisedProtocolRun : Traceful Unit := do
 #guard (compromisedProtocolRun.run Trace.empty).fst = some ()
 
 def compromisedProtocolRun_trace := (compromisedProtocolRun.run Trace.empty).snd.val
-#eval traceToStr compromisedProtocolRun_trace
 
 theorem compromisedProtocolRun_preservesReachability
   : compromisedProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
