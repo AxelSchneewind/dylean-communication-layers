@@ -80,43 +80,14 @@ instance single_message_state.Invariant : PersistentLocalState.CompromisableLoca
           tr.erase.EventLogged ({ sender:=st.sender, msg:=st.msg } : single_message_send_event)
           ∨ Communication.Authenticated.participantCompromised tr.erase st.sender
         )
-    invariant_later := by
-      grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.Authenticated.participantCompromised_le]
-    invariant_implies_KnowableBy me st tr := by
-      intro inv
-      simp [single_message_state.IsWellFormed_eq]
-      simp [single_message_state.IsWellFormed_eq] at inv
-      grind [canFlowTrans]
-      done
-
--- for monotonicity
-theorem single_message_state_inv_imp_Invariant
-  (tr : ProofTrace) (participant: Participant) (st: single_message_state)
-  : PersistentLocalState.LocalStateInv.invariant participant st tr → st.msg.payload.Invariant tr
-:= by
-  simp [PersistentLocalState.LocalStateInv.invariant]
-  grind
-
-grind_pattern [grind_later] single_message_state_inv_imp_Invariant => PersistentLocalState.LocalStateInv.invariant participant st tr
-
-
+    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.Authenticated.participantCompromised_le]
+    invariant_implies_KnowableBy me st tr := by grind[canFlowTrans]
 
 -- Event Invariants
 instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_message_send_event)
 where
   invariant tr ev :=
     Bytes.Publishable ev.msg.payload tr
-
--- for monotonicity (needed?)
-theorem single_message_send_event_inv_imp_Invariant
-  (tr : ProofTrace) (st: single_message_send_event)
-  : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
-:= by
-  simp [ProtocolEvent.EventInv.invariant]
-  grind
-
-grind_pattern [grind_later] single_message_send_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
-
 
 instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event)
 where
@@ -127,7 +98,33 @@ where
       ∨ Communication.Authenticated.participantCompromised tr.erase ev.sender
     )
 
--- for monotonicity (needed?)
+instance : Communication.Authenticated.CommunicationInvariants where
+  authenticated tr sender receiver bytes :=
+    Trace.EventLogged ({sender, msg:={payload:=bytes}} : single_message_send_event) tr.erase
+    ∨ Communication.Authenticated.participantCompromised tr.erase sender
+  authenticated_later := by
+    grind[Communication.Authenticated.participantCompromised_le, Trace.EventLogged_le, Communication.Authenticated.authenticatedMessageSentAt_le, Communication.Authenticated.participantCompromised_le]
+
+
+-- monotonicity
+theorem single_message_state_inv_imp_Invariant
+  (tr : ProofTrace) (participant: Participant) (st: single_message_state)
+  : PersistentLocalState.LocalStateInv.invariant participant st tr → st.msg.payload.Invariant tr
+:= by
+  simp [PersistentLocalState.LocalStateInv.invariant]
+  grind
+
+grind_pattern [grind_later] single_message_state_inv_imp_Invariant => PersistentLocalState.LocalStateInv.invariant participant st tr
+
+theorem single_message_send_event_inv_imp_Invariant
+  (tr : ProofTrace) (st: single_message_send_event)
+  : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
+:= by
+  simp [ProtocolEvent.EventInv.invariant]
+  grind
+
+grind_pattern [grind_later] single_message_send_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
+
 theorem single_message_receive_event_inv_imp_Invariant
   (tr : ProofTrace) (st: single_message_receive_event)
   : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
@@ -136,15 +133,6 @@ theorem single_message_receive_event_inv_imp_Invariant
   grind
 
 grind_pattern [grind_later] single_message_receive_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
-
-instance
-  : Communication.Authenticated.CommunicationInvariants where
-  authenticated tr sender receiver bytes :=
-    Trace.EventLogged ({sender, msg:={payload:=bytes}} : single_message_send_event) tr.erase
-    ∨ Communication.Authenticated.participantCompromised tr.erase sender
-  -- TODO: check if needed
-  authenticated_later := by
-    grind[Communication.Authenticated.participantCompromised_le, Trace.EventLogged_le, Communication.Authenticated.authenticatedMessageSentAt_le, Communication.Authenticated.participantCompromised_le]
 
 end TraceInvariant
 
@@ -259,18 +247,13 @@ theorem receive_message.proof
         simp [ProtocolEvent.EventInv.invariant]
         constructor
         . grind
-        . unfold Trace.EventLogged
-          cases receiveAuthenticatedPost
-          . -- TODO: get receiver' without explitly getting proposition
-            have sent__ : (∃ receiver',
-                Communication.Authenticated.authenticatedMessageSentAt tr.erase sender receiver' msg_bytes msg_id) := by grind
-            obtain ⟨ receiver', sent ⟩ := sent__
-            -- ExecEntryT invariant implies event existence
-            have auth_sent_imp_send_event := Communication.Authenticated.authenticatedMessageSentAt_imp_higher_layer_invariants sender receiver' msg_bytes msg_id tr h
-            let inv := auth_sent_imp_send_event (by grind)
-            simp[Communication.Authenticated.CommunicationInvariants.authenticated] at inv
-            grind[Trace.EventLogged_le, Communication.Authenticated.participantCompromised_le]
-          . grind
+        unfold Trace.EventLogged
+        obtain ⟨ receiver', sent ⟩ | comp := receiveAuthenticatedPost
+        . have auth_sent_imp_send_event := Communication.Authenticated.authenticatedMessageSentAt_imp_CommunicationInvariants sender receiver' msg_bytes msg_id tr h
+          let inv := auth_sent_imp_send_event (by grind)
+          simp[Communication.Authenticated.CommunicationInvariants.authenticated] at inv
+          grind[Trace.EventLogged_le, Communication.Authenticated.participantCompromised_le]
+        . grind
       -- PersistentLocalState.storeLocalState
       hoist; step_intro
       have : single_message_state.Invariant.invariant receiver state tr := by
