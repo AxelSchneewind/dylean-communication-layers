@@ -55,6 +55,7 @@ structure ExecEntryT where
   payload : Bytes
   sender : Participant
   receiver : Participant
+  deriving DecidableEq
 
 public
 instance [Repr Bytes] : Repr ExecEntryT where
@@ -63,7 +64,7 @@ instance [Repr Bytes] : Repr ExecEntryT where
 
 public
 def baseAttackerKnowledge [ExecTraceTypes]: SubBaseAttackerKnowledge ExecEntryT where
-  attackerKnows _ entry msg := entry.payload = msg -- ∧ ¬entry.is_Confidential ∨ (participantCompromised receiver)
+  attackerKnows _ entry msg := entry.payload = msg
 
 
 variable [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
