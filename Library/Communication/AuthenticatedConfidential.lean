@@ -37,7 +37,9 @@ public
 instance : Repr CommunicationConfidentialityCompromiseEvent where
   reprPrec e _ := "compromised confidentiality: " ++ e.participant
 
-#combine into ExecEntryT, baseAttackerKnowledge from ProtocolEvent CommunicationConfidentialityCompromiseEvent
+#combine into ExecEntryT, baseAttackerKnowledge from
+  ProtocolEvent CommunicationAuthenticationCompromiseEvent,
+  ProtocolEvent CommunicationConfidentialityCompromiseEvent
 
 end Compromise
 
@@ -233,11 +235,18 @@ namespace Compromise
 
 public instance
   [ExecTraceTypes] [ProofTraceTypes]
+  : ProtocolEvent.EventInv CommunicationAuthenticationCompromiseEvent
+  where
+    invariant _ _ := True
+
+public instance
+  [ExecTraceTypes] [ProofTraceTypes]
   : ProtocolEvent.EventInv CommunicationConfidentialityCompromiseEvent
   where
     invariant _ _ := True
 
 #combine into ProofEntryT, SubTraceInvariant, SubBaseAttackerKnowledgeTheorem from
+  ProtocolEvent CommunicationAuthenticationCompromiseEvent,
   ProtocolEvent CommunicationConfidentialityCompromiseEvent
 
 end Compromise
