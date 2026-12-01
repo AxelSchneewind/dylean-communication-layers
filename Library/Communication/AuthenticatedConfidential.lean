@@ -18,17 +18,26 @@ section Execution
 
 namespace Compromise
 
--- TODO: compromise event for authentication and confidentiality
 public
-structure CommunicationCompromiseEvent where
+structure CommunicationConfidentialityCompromiseEvent where
   participant: Participant
   deriving DecidableEq
 
 public
-instance : Repr CommunicationCompromiseEvent where
-  reprPrec e _ := "compromised: " ++ e.participant
+structure CommunicationAuthenticationCompromiseEvent where
+  participant: Participant
+  deriving DecidableEq
 
-#combine into ExecEntryT, baseAttackerKnowledge from ProtocolEvent CommunicationCompromiseEvent
+
+public
+instance : Repr CommunicationAuthenticationCompromiseEvent where
+  reprPrec e _ := "compromised authentication: " ++ e.participant
+
+public
+instance : Repr CommunicationConfidentialityCompromiseEvent where
+  reprPrec e _ := "compromised confidentiality: " ++ e.participant
+
+#combine into ExecEntryT, baseAttackerKnowledge from ProtocolEvent CommunicationConfidentialityCompromiseEvent
 
 end Compromise
 
@@ -37,20 +46,36 @@ section compromise
 variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
 
 public
-def compromiseParticipant
+def compromiseParticipantAuthentication
   (participant : Participant): Traceful Unit := do
-  ProtocolEvent.logEvent (Compromise.CommunicationCompromiseEvent.mk participant)
+  ProtocolEvent.logEvent (Compromise.CommunicationConfidentialityCompromiseEvent.mk participant)
 
 @[expose]
 public
-def participantCompromisedAt
+def participantAuthenticationCompromisedAt
   (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
-    := tr.EventLoggedAt (Compromise.CommunicationCompromiseEvent.mk participant) i
+    := tr.EventLoggedAt (Compromise.CommunicationConfidentialityCompromiseEvent.mk participant) i
 
 public
-def participantCompromised
+def participantAuthenticationCompromised
   (tr : ExecTrace) (participant : Participant) : Prop
-    := ∃i, participantCompromisedAt tr participant i
+    := ∃i, participantAuthenticationCompromisedAt tr participant i
+
+public
+def compromiseParticipantConfidentiality
+  (participant : Participant): Traceful Unit := do
+  ProtocolEvent.logEvent (Compromise.CommunicationConfidentialityCompromiseEvent.mk participant)
+
+@[expose]
+public
+def participantConfidentialityCompromisedAt
+  (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
+    := tr.EventLoggedAt (Compromise.CommunicationConfidentialityCompromiseEvent.mk participant) i
+
+public
+def participantConfidentialityCompromised
+  (tr : ExecTrace) (participant : Participant) : Prop
+    := ∃i, participantAuthenticationCompromisedAt tr participant i
 
 end compromise
 
@@ -69,7 +94,7 @@ instance [Repr Bytes] : Repr ExecEntryT where
 -- Differs from authenticated
 public
 def baseAttackerKnowledge [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]: SubBaseAttackerKnowledge ExecEntryT where
-  attackerKnows tr entry msg := entry.payload = msg ∧ (participantCompromised tr entry.receiver)
+  attackerKnows tr entry msg := entry.payload = msg ∧ (participantAuthenticationCompromised tr entry.receiver)
 
 
 variable [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
@@ -88,11 +113,12 @@ def sendAuthenticatedConfidential (sender receiver : Participant) (msg: Bytes): 
   appendEntry entry
 
 public
-def receiveAuthenticatedConfidential (_sender receiver : Participant) (handle: Nat): Traceful Bytes :=
+def receiveAuthenticatedConfidential (sender receiver : Participant) (handle: Nat): Traceful Bytes :=
   do
   let entry: ExecEntryT ← getEntryExtended handle
   -- differs from authenticated
   guard (entry.receiver = receiver)
+  guard (entry.sender = sender)
   return entry.payload
 
 -- definitions like MessageSentAt from Network.lean
@@ -148,29 +174,29 @@ variable [ExecTraceTypes.Has Compromise.ExecEntryT]
 omit [BytesFunctor]
 
 public
-theorem participantCompromisedAt_le
+theorem participantAuthenticationCompromisedAt_le
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
-    → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
+    → participantAuthenticationCompromisedAt tr1 participant i → participantAuthenticationCompromisedAt tr2 participant i
   := by
-    unfold participantCompromisedAt
+    unfold participantAuthenticationCompromisedAt
     grind
 
-grind_pattern [grind_later] participantCompromisedAt_le =>
-tr1 ≤ tr2, participantCompromisedAt tr1 participant i
+grind_pattern [grind_later] participantAuthenticationCompromisedAt_le =>
+tr1 ≤ tr2, participantAuthenticationCompromisedAt tr1 participant i
 
 
 public
-theorem participantCompromised_le
+theorem participantAuthenticationCompromised_le
   (tr1 tr2 : ExecTrace) (participant : Participant) :
-    tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
+    tr1 ≤ tr2 → participantAuthenticationCompromised tr1 participant → participantAuthenticationCompromised tr2 participant
     := by
-      unfold participantCompromised
-      unfold participantCompromisedAt
+      unfold participantAuthenticationCompromised
+      unfold participantAuthenticationCompromisedAt
       grind
 
-grind_pattern [grind_later] participantCompromised_le =>
-tr1 ≤ tr2, participantCompromised tr1 participant
+grind_pattern [grind_later] participantAuthenticationCompromised_le =>
+tr1 ≤ tr2, participantAuthenticationCompromised tr1 participant
 
 
 end Execution
@@ -181,12 +207,12 @@ namespace Compromise
 
 public instance
   [ExecTraceTypes] [ProofTraceTypes]
-  : ProtocolEvent.EventInv CommunicationCompromiseEvent
+  : ProtocolEvent.EventInv CommunicationConfidentialityCompromiseEvent
   where
     invariant _ _ := True
 
 #combine into ProofEntryT, SubTraceInvariant, SubBaseAttackerKnowledgeTheorem from
-  ProtocolEvent CommunicationCompromiseEvent
+  ProtocolEvent CommunicationConfidentialityCompromiseEvent
 
 end Compromise
 
@@ -216,12 +242,12 @@ tr1 ≤ tr2, CommunicationInvariants.authenticatedConfidential tr1 sender receiv
 -- If this label is corrupt, all messages sent to this participant
 -- can be read.
 public
-def CommunicationLabel
+def ConfidentialCommunicationLabel
   [ExecTraceTypes]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   (participant : Participant) : Label := {
-  isCorrupt tr := participantCompromised tr participant
-  isCorruptLater tr1 tr2 := participantCompromised_le tr1 tr2 participant
+  isCorrupt tr := participantAuthenticationCompromised tr participant
+  isCorruptLater tr1 tr2 := participantAuthenticationCompromised_le tr1 tr2 participant
 }
 
 -- entry invariant
@@ -237,7 +263,7 @@ where
       -- this has to be handled here in order for attacker send function to work.
       entry.payload.Publishable tr
     ∨ (entry.payload.Invariant tr
-    ∧ (entry.payload.label tr).canFlow (CommunicationLabel entry.receiver) tr.erase
+    ∧ (entry.payload.label tr).canFlow (ConfidentialCommunicationLabel entry.receiver) tr.erase
     ∧ (CommunicationInvariants.authenticatedConfidential tr entry.sender entry.receiver entry.payload))
 
 
@@ -268,17 +294,17 @@ where
       intro tr h_le _
       subst b
       simp at attackerKnows
-      have : (CommunicationLabel entry.receiver).isCorrupt tr := by
-        simp[CommunicationLabel]
-        grind[participantCompromised_le]
+      have : (ConfidentialCommunicationLabel entry.receiver).isCorrupt tr := by
+        simp[ConfidentialCommunicationLabel]
+        grind[participantAuthenticationCompromised_le]
       obtain ⟨ pub, invBefore ⟩ := invBefore
       . grind
-      . have : (entry.payload.label trBefore).canFlow (CommunicationLabel entry.receiver) tr := by grind
+      . have : (entry.payload.label trBefore).canFlow (ConfidentialCommunicationLabel entry.receiver) tr := by grind
         grind[Label.canFlow]
       done
 
 @[instance]
-theorem compromiseParticipant.proof
+theorem compromiseParticipantAuthentication.proof
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [BytesInvariants] [BytesInvariantsProofs]
   [CommunicationInvariants]
@@ -289,9 +315,9 @@ theorem compromiseParticipant.proof
   [TraceInvariant.Has ProofEntryT]
   [TraceInvariant.Has Compromise.ProofEntryT]
   (participant: Participant)
-  : HoareTriple (compromiseParticipant participant) (fun _ => True) (fun _ tr => participantCompromised tr.erase participant )
+  : HoareTriple (compromiseParticipantAuthentication participant) (fun _ => True) (fun _ tr => participantAuthenticationCompromised tr.erase participant )
 := by
-  unfold compromiseParticipant
+  unfold compromiseParticipantAuthentication
   step by simp[ProtocolEvent.EventInv.invariant]
   trivial
 
@@ -350,7 +376,7 @@ theorem sendAuthenticatedConfidential.proof
     (sendAuthenticatedConfidential sender receiver msg)
     (fun tr => msg.Invariant tr
       -- has to be ensured by higher layer, mainly concerning message label
-      ∧ (msg.label tr).canFlow (CommunicationLabel receiver) tr.erase
+      ∧ (msg.label tr).canFlow (ConfidentialCommunicationLabel receiver) tr.erase
       ∧ CommunicationInvariants.authenticatedConfidential tr sender receiver msg)
     (fun i tr => authenticatedConfidentialMessageSentAt tr.erase sender receiver msg i)
 := by
@@ -391,8 +417,7 @@ theorem receiveAuthenticatedConfidential.proof
     (fun msg tr =>
       msg.Publishable tr ∨ (
         msg.Invariant tr ∧
-        -- we don't know if the message actually came from the expected sender
-        ∃ sender', CommunicationInvariants.authenticatedConfidential tr sender' receiver msg
+        CommunicationInvariants.authenticatedConfidential tr sender receiver msg
       )
     )
 := by
@@ -414,6 +439,7 @@ theorem receiveAuthenticatedConfidential.proof
   clear h_entry
   -- guard
   step
+  step
   -- pure
   step
   have h_entry_at : tr.at? handle = some proof_entry := by assumption
@@ -426,7 +452,7 @@ theorem receiveAuthenticatedConfidential.proof
   obtain ⟨ pub, entry_inv ⟩ := entry_inv
   . grind
   . right
-    refine ⟨ ?_, entry.sender, ?_ ⟩
+    refine ⟨ ?_, ?_ ⟩
     . grind
     . grind[CommunicationInvariants.authenticatedConfidential_later]
 
@@ -445,15 +471,15 @@ variable
 
 omit [BytesFunctor]
 
--- compromisedProtocolRun_preservesReachability needs postcondition of compromiseParticipant
+-- compromisedProtocolRun_preservesReachability needs postcondition of compromiseParticipantAuthentication
 public
-theorem compromiseParticipant.preservesReachability
+theorem compromiseParticipantAuthentication.preservesReachability
   (config : ReachabilityConfig)
   (participant : Participant)
-  : (compromiseParticipant participant).PreservesReachability config (fun _x => True) (fun _ tr => participantCompromised tr participant) := by
-  dsimp only [compromiseParticipant, Traceful.PreservesReachability]
+  : (compromiseParticipantAuthentication participant).PreservesReachability config (fun _x => True) (fun _ tr => participantAuthenticationCompromised tr participant) := by
+  dsimp only [compromiseParticipantAuthentication, Traceful.PreservesReachability]
   intro tr h_reach h_pre
-  simp[participantCompromised, participantCompromisedAt]
+  simp[participantAuthenticationCompromised, participantAuthenticationCompromisedAt]
   apply ProtocolEvent.logEvent.preservesReachability
   . assumption
   . trivial
@@ -477,20 +503,22 @@ public section
 
 abbrev sendAuthenticatedConfidentialAttacker.reachability: ReachabilityConfig where
   Input := Participant × Participant × Bytes
-  PreCond input tr := input.snd.snd.AttackerKnows tr
+  -- knowledge of message and compromisation of sender
+  PreCond input tr := input.snd.snd.AttackerKnows tr ∧ participantAuthenticationCompromised tr input.fst
   step input := ⟨ _, sendAuthenticatedConfidentialAttacker input.fst input.snd.fst input.snd.snd ⟩
 
 abbrev receiveAuthenticatedConfidential.reachability: ReachabilityConfig where
   Input := Participant × Participant × Nat
-  PreCond input tr := participantCompromised tr input.snd.fst
+  -- compromisation of receiver
+  PreCond input tr := participantConfidentialityCompromised tr input.snd.fst
   step input := ⟨ _, receiveAuthenticatedConfidential input.fst input.snd.fst input.snd.snd ⟩
 
-abbrev compromiseParticipant.reachability: ReachabilityConfig := .make compromiseParticipant
+abbrev compromiseParticipantAuthentication.reachability: ReachabilityConfig := .make compromiseParticipantAuthentication
 
 
 -- analogous to LongTermKeys
 def reachability.internal (i:Fin 3) : ReachabilityConfig := match i with
-  | 0 => compromiseParticipant.reachability
+  | 0 => compromiseParticipantAuthentication.reachability
   | 1 => receiveAuthenticatedConfidential.reachability
   | 2 => sendAuthenticatedConfidentialAttacker.reachability
 
@@ -501,7 +529,7 @@ def reachability : ReachabilityConfig :=
 end
 
 -- required in order to use the individual configs directly
-public instance: ReachabilityConfig.HasStep compromiseParticipant.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 0) (.combine (reachability.internal))
+public instance: ReachabilityConfig.HasStep compromiseParticipantAuthentication.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 0) (.combine (reachability.internal))
 public instance: ReachabilityConfig.HasStep receiveAuthenticatedConfidential.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 1) (.combine (reachability.internal))
 public instance: ReachabilityConfig.HasStep sendAuthenticatedConfidentialAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 2) (.combine (reachability.internal))
 
@@ -520,13 +548,13 @@ variable
   [BaseAttackerKnowledgeTheorem]
   [AttackerKnowledgeTheorem]
 
-public instance: ReachableImpliesInvariant compromiseParticipant.reachability where
+public instance: ReachableImpliesInvariant compromiseParticipantAuthentication.reachability where
   pf input := by
     let participant := input
     apply HoareTriple.mk
-    let pf := (compromiseParticipant.proof participant).pf
+    let pf := (compromiseParticipantAuthentication.proof participant).pf
     unfold hoareTriple at *
-    unfold compromiseParticipant.reachability
+    unfold compromiseParticipantAuthentication.reachability
     simp
     simp at pf
     intro tr h_inv
@@ -561,7 +589,7 @@ public instance: ReachableImpliesInvariant sendAuthenticatedConfidentialAttacker
     grind[Bytes.AttackerKnows_implies_Publishable]
 
 public instance: ∀ i, ReachableImpliesInvariant (reachability.internal i)
-  | 0 => inferInstanceAs <| ReachableImpliesInvariant compromiseParticipant.reachability
+  | 0 => inferInstanceAs <| ReachableImpliesInvariant compromiseParticipantAuthentication.reachability
   | 1 => inferInstanceAs <| ReachableImpliesInvariant receiveAuthenticatedConfidential.reachability
   | 2 => inferInstanceAs <| ReachableImpliesInvariant sendAuthenticatedConfidentialAttacker.reachability
 
