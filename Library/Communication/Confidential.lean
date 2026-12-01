@@ -232,8 +232,7 @@ where
       -- TODO: allow transfer of publishable messages. Then invariant does not hold.
       -- this has to be handled here in order for attacker send function to work.
       entry.payload.Publishable tr
-    ∨ (entry.payload.Invariant tr
-    ∧ (entry.payload.label tr).canFlow (CommunicationLabel entry.receiver) tr.erase
+    ∨ (entry.payload.KnowableBy (CommunicationLabel entry.receiver) tr
     ∧ (CommunicationInvariants.confidential tr entry.sender entry.receiver entry.payload))
 
 

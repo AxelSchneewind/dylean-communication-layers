@@ -2,10 +2,10 @@ module
 
 import DY.Meta
 public import Library.Communication
-public import Library.Examples.SingleConfMessage.Specification
-import all Library.Examples.SingleConfMessage.Specification
+public import Library.Examples.SingleAuthConfMessage.Specification
+import all Library.Examples.SingleAuthConfMessage.Specification
 
-namespace DY.Example.SingleConfMessage
+namespace DY.Example.SingleAuthConfMessage
 
 open DY.Comparse
 
@@ -91,7 +91,7 @@ abbrev single_message_state_label (sender receiver: Participant) (msg : single_m
 public
 abbrev single_message_label
   (sender receiver : Participant) (msg : single_message) : Label :=
-      (Communication.AuthenticatedConfidential.CommunicationLabel receiver).join
+      (Communication.AuthenticatedConfidential.ConfidentialCommunicationLabel receiver).join
       (single_message_state_label sender receiver msg)
 
 public
@@ -143,11 +143,11 @@ end Labels
 -- an upper bound on the message label
 instance
   : Communication.AuthenticatedConfidential.CommunicationInvariants where
-  authenticatedAuthenticatedConfidential tr sender receiver bytes :=
+  authenticatedConfidential tr sender receiver bytes :=
       bytes.Invariant tr ∧ bytes.WellFormed tr ∧
       (single_message_label sender receiver {payload:=bytes}).canFlow (bytes.label tr) tr.erase ∧
       (bytes.label tr).canFlow (single_message_receive_state_label receiver {payload:=bytes})  tr.erase
-  authenticatedAuthenticatedConfidential_later := by
+  authenticatedConfidential_later := by
     intro tr1 tr2 sender receiver payload h_le
     intro h
     have : Bytes.WellFormed payload tr1 := by grind
@@ -159,7 +159,7 @@ instance single_message_send_state.Invariant : PersistentLocalState.Compromisabl
     invariant me st tr := let msg := st.msg; let receiver := st.receiver
         IsWellFormed (Bytes.KnowableBy (single_message_label me receiver msg)) st tr ∧
         (single_message_label me receiver msg) = (msg.payload.label tr)
-    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.AuthenticatedConfidential.participantCompromised_le]
+    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le]
     invariant_implies_KnowableBy me st tr := by
       intro inv
       simp [single_message_send_state.IsWellFormed_eq]
@@ -176,7 +176,7 @@ instance single_message_receive_state.Invariant : PersistentLocalState.Compromis
     invariant me st tr := let msg := st.msg
         (msg.payload.Publishable tr ∨
         IsWellFormed (Bytes.KnowableBy (single_message_receive_state_label me msg)) st tr)
-    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.AuthenticatedConfidential.participantCompromised_le]
+    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le]
     invariant_implies_KnowableBy me st tr := by
       intro inv
       simp [single_message_receive_state.IsWellFormed_eq]
@@ -311,9 +311,9 @@ theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
     have l : (msg.label tr) = (single_message_label sender receiver {payload:=msg}) := by
       . obtain ⟨ h_eq, inv ⟩ := st_inv
         grind
-    have c : Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedAuthenticatedConfidential tr sender receiver msg := by
+    have c : Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential tr sender receiver msg := by
       -- does not work with grind only?
-      simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedAuthenticatedConfidential]
+      simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential]
       refine ⟨ ?_,?_,?_,?_ ⟩
       . grind
       . grind
@@ -338,15 +338,17 @@ theorem receive_message.proof
       -- Communication.receiveAuthenticatedConfidential
       step with ⟨ ⟩
       -- TODO: use other tactic to get postcondition
-      rename_i receiveAuthenticatedConfidentialPost
-      mark_non_monotone receiveAuthenticatedConfidentialPost
+      rename_i inv conf auth
+      mark_non_monotone auth
+      mark_non_monotone conf
+      mark_non_monotone inv
       step_intro
       -- ProtocolEvent.logEvent
       hoist; step_intro
       step with ⟨ ⟩ by
         simp[ProtocolEvent.EventInv.invariant]
-        simp at receiveAuthenticatedConfidentialPost
-        rcases receiveAuthenticatedConfidentialPost with pub | inv
+        simp at conf
+        rcases conf with pub | inv
         . left; trivial
         . simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedAuthenticatedConfidential] at inv
           right; grind
@@ -393,4 +395,4 @@ end
 
 end Reachability
 
-end DY.Example.SingleConfMessage
+end DY.Example.SingleAuthConfMessage

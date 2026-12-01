@@ -75,7 +75,7 @@ def participantConfidentialityCompromisedAt
 public
 def participantConfidentialityCompromised
   (tr : ExecTrace) (participant : Participant) : Prop
-    := ∃i, participantAuthenticationCompromisedAt tr participant i
+    := ∃i, participantConfidentialityCompromisedAt tr participant i
 
 end compromise
 
@@ -122,12 +122,12 @@ def receiveAuthenticatedConfidential (sender receiver : Participant) (handle: Na
   return entry.payload
 
 -- definitions like MessageSentAt from Network.lean
-@[expose]
+@[expose, grind]
 public
 def authenticatedConfidentialMessageSentAt (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat) :=
   tr.at? i = some (ExecEntryT.mk bytes sender receiver)
 
-@[expose, simp]
+@[expose, simp, grind]
 public
 def authenticatedConfidentialMessageSent (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) :=
   exists i, authenticatedConfidentialMessageSentAt tr sender receiver bytes i
@@ -173,6 +173,9 @@ tr1 ≤ tr2, authenticatedConfidentialMessageSent tr1 sender receiver bytes
 variable [ExecTraceTypes.Has Compromise.ExecEntryT]
 omit [BytesFunctor]
 
+
+
+
 public
 theorem participantAuthenticationCompromisedAt_le
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
@@ -185,7 +188,6 @@ theorem participantAuthenticationCompromisedAt_le
 grind_pattern [grind_later] participantAuthenticationCompromisedAt_le =>
 tr1 ≤ tr2, participantAuthenticationCompromisedAt tr1 participant i
 
-
 public
 theorem participantAuthenticationCompromised_le
   (tr1 tr2 : ExecTrace) (participant : Participant) :
@@ -197,6 +199,30 @@ theorem participantAuthenticationCompromised_le
 
 grind_pattern [grind_later] participantAuthenticationCompromised_le =>
 tr1 ≤ tr2, participantAuthenticationCompromised tr1 participant
+
+public
+theorem participantConfidentialityCompromisedAt_le
+    (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
+  : tr1 ≤ tr2
+    → participantConfidentialityCompromisedAt tr1 participant i → participantConfidentialityCompromisedAt tr2 participant i
+  := by
+    unfold participantConfidentialityCompromisedAt
+    grind
+
+grind_pattern [grind_later] participantConfidentialityCompromisedAt_le =>
+tr1 ≤ tr2, participantConfidentialityCompromisedAt tr1 participant i
+
+public
+theorem participantConfidentialityCompromised_le
+  (tr1 tr2 : ExecTrace) (participant : Participant) :
+    tr1 ≤ tr2 → participantConfidentialityCompromised tr1 participant → participantConfidentialityCompromised tr2 participant
+    := by
+      unfold participantConfidentialityCompromised
+      unfold participantConfidentialityCompromisedAt
+      grind
+
+grind_pattern [grind_later] participantConfidentialityCompromised_le =>
+tr1 ≤ tr2, participantConfidentialityCompromised tr1 participant
 
 
 end Execution
@@ -259,11 +285,8 @@ instance
   : SubTraceInvariant ProofEntryT
 where
   invariant tr entry :=
-      -- TODO: allow transfer of publishable messages. Then invariant does not hold.
-      -- this has to be handled here in order for attacker send function to work.
       entry.payload.Publishable tr
-    ∨ (entry.payload.Invariant tr
-    ∧ (entry.payload.label tr).canFlow (ConfidentialCommunicationLabel entry.receiver) tr.erase
+    ∨ (entry.payload.KnowableBy (ConfidentialCommunicationLabel entry.receiver) tr
     ∧ (CommunicationInvariants.authenticatedConfidential tr entry.sender entry.receiver entry.payload))
 
 
@@ -338,7 +361,7 @@ theorem sendAuthenticatedConfidentialAttacker.proof
   (msg: Bytes)
   : HoareTriple
     (sendAuthenticatedConfidentialAttacker sender receiver msg)
-    (fun tr => msg.Publishable tr)
+    (fun tr => msg.Publishable tr ∧ participantAuthenticationCompromised tr.erase sender)
     (fun i tr => authenticatedConfidentialMessageSentAt tr.erase sender receiver msg i)
 := by
   apply HoareTriple.mk
@@ -415,10 +438,15 @@ theorem receiveAuthenticatedConfidential.proof
     (receiveAuthenticatedConfidential sender receiver handle)
     (fun _ => True)
     (fun msg tr =>
-      msg.Publishable tr ∨ (
-        msg.Invariant tr ∧
-        CommunicationInvariants.authenticatedConfidential tr sender receiver msg
-      )
+      (msg.Invariant tr ∧
+      (¬ msg.Publishable tr
+        → ¬ participantConfidentialityCompromised tr.erase receiver
+        → ¬ participantAuthenticationCompromised tr.erase sender
+        → CommunicationInvariants.authenticatedConfidential tr sender receiver msg
+      ) ∧
+      (¬ participantAuthenticationCompromised tr.erase sender
+        → authenticatedConfidentialMessageSentAt tr.erase sender receiver msg handle
+      ))
     )
 := by
   apply HoareTriple.mk
@@ -436,6 +464,10 @@ theorem receiveAuthenticatedConfidential.proof
     grind
   rename_i p; clear p
   have : tr.at? handle = some proof_entry := by grind
+  have entry_at_handle : tr.erase.at? handle = some entry := by
+    simp[Trace.at?_eq_some, ErasableProofEntry.erase] at h_entry
+    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+    grind
   clear h_entry
   -- guard
   step
@@ -449,12 +481,15 @@ theorem receiveAuthenticatedConfidential.proof
     rewrite[TraceInvariant.Has.inv_commutes]
     grind[Trace.at?_eq_some, Trace.invariant_at, TraceInvariant.Has.inv_commutes]
   simp[SubTraceInvariant.invariant] at entry_inv
-  obtain ⟨ pub, entry_inv ⟩ := entry_inv
-  . grind
-  . right
-    refine ⟨ ?_, ?_ ⟩
-    . grind
-    . grind[CommunicationInvariants.authenticatedConfidential_later]
+  have : x = proof_entry.payload := by grind
+  have : x.Invariant tr := by grind
+  refine ⟨by grind, ?_,?_⟩
+  . grind[CommunicationInvariants.authenticatedConfidential_later]
+  . intro h_nauth_comp
+    subst x
+    simp[authenticatedConfidentialMessageSentAt]
+    grind[ExecEntryT]
+
 
 
 end Proof

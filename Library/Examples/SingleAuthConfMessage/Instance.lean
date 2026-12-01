@@ -1,9 +1,9 @@
 module
 
-public import Library.Examples.SingleConfMessage.Specification
-public import Library.Examples.SingleConfMessage.Proof
+public import Library.Examples.SingleAuthConfMessage.Specification
+public import Library.Examples.SingleAuthConfMessage.Proof
 
-namespace DY.Example.SingleConfMessage
+namespace DY.Example.SingleAuthConfMessage
 
 -- Future work: the following section could avoid a lot of repetition
 public section
@@ -119,4 +119,4 @@ instance: HasTraceInvariant where
 
 end
 
-end DY.Example.SingleConfMessage
+end DY.Example.SingleAuthConfMessage

@@ -2,3 +2,4 @@ module
 
 public import Library.Communication.Authenticated
 public import Library.Communication.Confidential
+public import Library.Communication.AuthenticatedConfidential

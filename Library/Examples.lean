@@ -5,3 +5,6 @@ import Library.Examples.SingleAuthMessage.SanityChecks
 
 import Library.Examples.SingleConfMessage.SecurityTheorems
 import Library.Examples.SingleConfMessage.SanityChecks
+
+import Library.Examples.SingleAuthConfMessage.SecurityTheorems
+import Library.Examples.SingleAuthConfMessage.SanityChecks

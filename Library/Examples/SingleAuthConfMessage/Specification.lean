@@ -11,7 +11,7 @@ public import DY.Actions.ProtocolEvent
 public import DY.Actions.PersistentLocalState
 public import DY.Comparse
 
-namespace DY.Example.SingleConfMessage
+namespace DY.Example.SingleAuthConfMessage
 
 open DY.Comparse
 
@@ -233,4 +233,4 @@ end
 
 end Reachability
 
-end DY.Example.SingleConfMessage
+end DY.Example.SingleAuthConfMessage

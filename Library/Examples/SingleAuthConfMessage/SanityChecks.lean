@@ -2,10 +2,10 @@ module
 
 import DY.Meta
 import DY.Meta.Utils
-public import Library.Examples.SingleConfMessage.Specification
-public import Library.Examples.SingleConfMessage.SecurityTheorems
-import Library.Examples.SingleConfMessage.Instance
-public meta import Library.Examples.SingleConfMessage.Instance
+public import Library.Examples.SingleAuthConfMessage.Specification
+public import Library.Examples.SingleAuthConfMessage.SecurityTheorems
+import Library.Examples.SingleAuthConfMessage.Instance
+public meta import Library.Examples.SingleAuthConfMessage.Instance
 
 import all DY.Bytes.AttackerKnowledge
 import all DY.Misc.Fixpoint
@@ -15,7 +15,7 @@ public import Init.Data.Format.Basic
 
 public import Library.Communication
 
-namespace DY.Example.SingleConfMessage
+namespace DY.Example.SingleAuthConfMessage
 
 abbrev alice := "Alice"
 abbrev bob := "Bob"
@@ -283,4 +283,4 @@ end honest_from_attacker
 
 
 
-end DY.Example.SingleConfMessage
+end DY.Example.SingleAuthConfMessage

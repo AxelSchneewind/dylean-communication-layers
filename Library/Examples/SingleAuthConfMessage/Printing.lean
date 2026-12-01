@@ -1,9 +1,9 @@
 module
 
-public import Library.Examples.SingleConfMessage.Specification
-public import Library.Examples.SingleConfMessage.Instance
-import all Library.Examples.SingleConfMessage.Specification
-import all Library.Examples.SingleConfMessage.Instance
+public import Library.Examples.SingleAuthConfMessage.Specification
+public import Library.Examples.SingleAuthConfMessage.Instance
+import all Library.Examples.SingleAuthConfMessage.Specification
+import all Library.Examples.SingleAuthConfMessage.Instance
 
 import all Library.Communication.AuthenticatedConfidential
 public import Library.Communication.AuthenticatedConfidential
@@ -15,7 +15,7 @@ public import DyLibraries.Printing
 import all DyLibraries.Printing
 
 
-namespace DY.Example.SingleConfMessage
+namespace DY.Example.SingleAuthConfMessage
 
 public section
 
@@ -68,4 +68,4 @@ def traceToStr (tr : ExecTrace) : String := DY.Printing.traceToString entryPrint
 
 end
 
-#check DY.Example.SingleConfMessage.traceToStr
+#check DY.Example.SingleAuthConfMessage.traceToStr
