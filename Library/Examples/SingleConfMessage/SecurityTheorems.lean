@@ -42,3 +42,27 @@ theorem message_confidentiality
       rw[send_event_inv] at this
       simp[Label.joinIsCorrupt] at this
       grind[Communication.Confidential.CommunicationLabel, single_message_send_state_label, single_message_receive_state_label]
+
+
+open Classical
+
+public
+theorem message_confidentiality'
+      (sender receiver:Participant)
+      (msg:single_message) (send_time : Nat)
+    : ∀ tr: ExecTrace,
+    tr.Reachable reachability →
+    tr.EventLoggedAt ({sender, receiver, msg} : single_message_send_event) send_time →
+    ¬ ( -- attacker can only learn message by compromising receiver communication keys or participant states
+      Communication.Confidential.participantCompromised tr receiver
+      ∨ ∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr
+      ∨ ∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr
+    ) →
+    ¬ msg.payload.AttackerKnows tr
+    := by
+      intro tr h_reach h_event h_no_compromise
+      apply byContradiction
+      intro knows
+      simp at knows
+      let := message_confidentiality sender receiver msg send_time tr h_reach h_event knows
+      contradiction

@@ -15,7 +15,17 @@ public import DY.Label
 public import DY.Trace.Manipulation
 import all DY.Trace.Manipulation
 
+public import DY.Trace.Reachability
+
+
 namespace DY
+
+public
+abbrev appendEntry.reachability
+  [ExecTraceTypes]
+  {ExecEntryT : Type}
+  [ExecTraceTypes.Has ExecEntryT]
+  : ReachabilityConfig := ReachabilityConfig.make (fun (x:ExecEntryT) => appendEntry x)
 
 public
 theorem appendEntry.preservesReachability
@@ -30,6 +40,34 @@ theorem appendEntry.preservesReachability
     constructor
     . sorry
     . grind[Trace.at?_append]
+
+
+-- public
+-- theorem appendEntry.preservesReachability
+--   {ExecEntryT : Type}
+--   [ExecTraceTypes]
+--   [ExecTraceTypes.Has ExecEntryT]
+--   [TraceEntryHas ExecEntryT ExecTrace.Entry]
+--   (config : ReachabilityConfig)
+--   [ReachabilityConfig.Has (appendEntry.reachability (ExecEntryT:=ExecEntryT)) config ]
+--   (input : (appendEntry.reachability (ExecEntryT:=ExecEntryT)).Input)
+--   : (((appendEntry.reachability (ExecEntryT:=ExecEntryT))).step input).snd.PreservesReachability config (fun _x => True) (fun out tr => (tr.at? out).isEqSome entry)
+--   := by
+--     let appendEntry.reachability := (appendEntry.reachability (ExecEntryT:=ExecEntryT))
+--     dsimp only [Traceful.PreservesReachability, Traceful.PreservesReachabilityFrom]
+--     intro tr h_reach h_pre
+--     apply And.intro
+--     · unfold appendEntry
+--       simp[Traceful.run_mk]
+--       -- rewrite [ReachabilityConfig.Has.pf_step appendEntry.reachability config]
+--       -- apply Trace.Reachable.Step (ReachabilityConfig.Has.inj input) <;>
+--       -- grind [ReachabilityConfig.Has.pf_pre]
+--       sorry
+--     · unfold appendEntry
+--       simp[Traceful.run_mk]
+
+
+
 
 
 -- there is a getEntry.proof already, so we have to define a new getEntry function
@@ -84,5 +122,16 @@ theorem getEntryExtended.proof
   rewrite [← TraceInvariant.Has.inv_commutes]
   grind [Trace.at?_eq_some, Trace.invariant_at]
 
+public
+theorem getEntryExtended.preservesReachability
+  [ExecTraceTypes] {EntryT: Type} [ExecTraceTypes.Has EntryT]
+  [ExecTraceTypes.Has EntryT]
+  (config : ReachabilityConfig)
+  (handle : Nat)
+  : (getEntryExtended handle).PreservesReachability config (fun _x => True) (fun (entry:EntryT) tr => tr.at? handle = some entry) := by
+  dsimp only [getEntryExtended, Traceful.PreservesReachability]
+  intro tr h_reach h_pre
+  -- apply Traceful.run_mk
+  sorry
 
 end DY

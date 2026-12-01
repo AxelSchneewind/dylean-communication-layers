@@ -16,6 +16,7 @@ public section
 instance: HasExecBytes where
 
 #combine +toplevel into
+  -- ExecEntryT,
   ExecEntryT,
   baseAttackerKnowledge,
 from
@@ -27,6 +28,19 @@ from
   ProtocolEvent single_message_receive_event,
   PersistentLocalState.CompromisableState single_message_send_state,
   PersistentLocalState.CompromisableState single_message_receive_state
+
+-- #combine +toplevel into
+--   baseAttackerKnowledge,
+-- from
+--   Network,
+--   Communication.Confidential,
+--   Communication.Confidential.Compromise,
+--   Communication.Confidential.Compromise.DecryptLater,
+--   Random,
+--   ProtocolEvent single_message_send_event,
+--   ProtocolEvent single_message_receive_event,
+--   PersistentLocalState.CompromisableState single_message_send_state,
+--   PersistentLocalState.CompromisableState single_message_receive_state
 
 instance: HasExecTrace where
 

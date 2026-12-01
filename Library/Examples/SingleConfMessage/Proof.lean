@@ -5,6 +5,8 @@ public import Library.Communication
 public import Library.Examples.SingleConfMessage.Specification
 import all Library.Examples.SingleConfMessage.Specification
 
+import DY.Actions.PersistentLocalState
+
 namespace DY.Example.SingleConfMessage
 
 open DY.Comparse
@@ -381,6 +383,31 @@ section
 public instance: ReachableImpliesInvariant prepare_message.reachability := .mk (fun (sender, receiver) => prepare_message.proof sender receiver)
 public instance: ReachableImpliesInvariant send_message.reachability := .mk (fun (sender, receiver, s_id) => send_message.proof sender receiver s_id)
 public instance: ReachableImpliesInvariant receive_message.reachability := .mk (fun (sender, receiver, s_id) => receive_message.proof sender receiver s_id)
+
+-- compromisedProtocolRun_preservesReachability needs postcondition
+public
+theorem prepare_message.preservesReachability
+  (config : ReachabilityConfig)
+  (sender receiver : Participant)
+  : (prepare_message sender receiver).PreservesReachability config (fun tr => True) (fun index tr => ∃ msg, tr.EventLogged (single_message_send_event.mk sender receiver msg)) := by
+  -- TODO
+  sorry
+
+-- compromisedProtocolRun_preservesReachability needs postcondition
+public
+theorem send_message.preservesReachability
+  (config : ReachabilityConfig)
+  (sender receiver : Participant) (msg: single_message) (state_id : Nat) (bytes: Bytes)
+  : (send_message sender receiver state_id).PreservesReachability config (fun tr => tr.EventLogged (single_message_send_event.mk sender receiver msg)) (fun index tr => Communication.Confidential.confidentialMessageSentAt tr sender receiver bytes index) := by
+  -- TODO
+  sorry
+  -- dsimp only [send_message, Traceful.PreservesReachability]
+  -- intro tr h_reach h_pre
+  -- apply PersistentLocalState.getLocalState.preservesReachability
+  -- simp[participantCompromised, participantCompromisedAt]
+  -- apply ProtocolEvent.logEvent.preservesReachability
+  -- . assumption
+  -- . trivial
 
 end
 

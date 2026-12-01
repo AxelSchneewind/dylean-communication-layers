@@ -10,8 +10,10 @@ public meta import Library.Examples.SingleConfMessage.Instance
 import all DY.Bytes.AttackerKnowledge
 import all DY.Misc.Fixpoint
 
--- for formatting
-public import Init.Data.Format.Basic
+import all DY.Actions.PersistentLocalState
+import all DY.Actions.PersistentGlobalState
+
+import all DyleanExtensions.Manipulation
 
 public import Library.Communication
 
@@ -72,22 +74,40 @@ theorem honestProtocolRun_properties:
   ∧ ¬ msg.payload.AttackerKnows tr
   := by
     intro tr
-    refine ⟨ ?_, ?_ ⟩
-    . apply Traceful.PreservesReachability_to_Reachable honestProtocolRun_preservesReachability
+    have h_reach : tr.Reachable reachability := by
+      apply Traceful.PreservesReachability_to_Reachable honestProtocolRun_preservesReachability
       grind
+    refine ⟨ h_reach, ?_ ⟩
     simp only[DY.Trace.EventLoggedAt_eq_getEventAt]
     let witness := match (Trace.getEventAt single_message_send_event 1 tr) with
        | some event => event.msg
        | none => single_message.mk Comparse.BytesLike.empty
+    have h_witness : Trace.EventLoggedAt (single_message_send_event.mk alice bob witness) 1 tr := by
+      simp[Trace.EventLoggedAt_eq_getEventAt]
+      native_decide
     refine ⟨ 1, 4, witness, ?_, ?_ ⟩
-    trivial
+    . trivial
+    have h_not_knows : ¬ witness.payload.AttackerKnows tr := by
+      apply message_confidentiality'
+      . assumption
+      . exact h_witness
+      -- cannot simply native_decide on ¬ tr.EventLogged ...
+      . rw[not_or]
+        refine ⟨?_,?_⟩
+        . sorry
+        rw[not_exists]; intro s
+        rw[not_exists]; intro r
+        rw[not_or]
+        refine ⟨?_,?_⟩
+        . simp[PersistentLocalState.LocalStateCompromised, PersistentGlobalState.GlobalStateCompromised, Trace.EventLogged]
+          intro x
+          -- decide
+          sorry
+        . sorry
     refine ⟨ ?_, ?_, ?_ ⟩
     native_decide
     native_decide
-    unfold Bytes.AttackerKnows
-    let f := Fixpoint.mkLeastFixpoint (Bytes.AttackerKnows.attackerKnowledge tr).pred
-    sorry
-    --grind
+    grind
 
 #print axioms honestProtocolRun_properties
 
@@ -119,16 +139,17 @@ theorem compromisedProtocolRun_preservesReachability
 
   -- prepare_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base prepare_message.reachability _ (alice, bob)
+  . apply prepare_message.preservesReachability _ alice bob
   . assumption
   . assumption
   intro i tr post tr_inv le
+  obtain ⟨msg', event⟩ := post
 
   -- send_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base send_message.reachability _ (alice, bob, i)
+  . apply send_message.preservesReachability _ alice bob msg' i msg'.payload
   . assumption
-  . assumption
+  . grind
   intro j tr post tr_inv le
 
   -- compromiseParticipant
@@ -136,28 +157,38 @@ theorem compromisedProtocolRun_preservesReachability
   . apply Communication.Confidential.compromiseParticipant.preservesReachability _ (bob)
   . assumption
   . assumption
-  intro c tr post tr_inv le
+  intro _ tr post tr_inv le
 
   -- -- cannot use this as the last statement?
   -- receiveConfidential
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base Communication.Confidential.receiveConfidential.reachability _ (alice, bob, j)
+  -- . apply Traceful.PreservesReachability_base Communication.Confidential.receiveConfidential.reachability _ (alice, bob, j)
+  . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
   . assumption
   . grind
-  intro msg' tr post tr_inv le
+  intro msg_bytes tr post tr_inv le
+  have : msg'.payload = msg_bytes := by
+    exact post msg'.payload (by grind[Communication.Confidential.confidentialMessageSentAt])
 
   -- receive_message
   apply Traceful.PreservesReachabilityFrom_bind
   . apply Traceful.PreservesReachability_base receive_message.reachability _ (alice, bob, j)
   . assumption
   . assumption
-  intro j tr post tr_inv le
+  intro k tr post tr_inv le
 
   apply Traceful.PreservesReachabilityFrom_pure
   . grind
-  . have : Communication.Confidential.participantCompromised tr bob := by grind[grind_later]
-    sorry
-    -- grind
+  . have comp : Communication.Confidential.participantCompromised tr bob := by grind[Communication.Confidential.participantCompromised_le]
+    have sent : Communication.Confidential.confidentialMessageSentAt tr alice bob msg_bytes j := by
+      grind[Communication.Confidential.confidentialMessageSentAt_le]
+    have sent : Communication.Confidential.confidentialMessageSent tr alice bob msg_bytes := by
+      simp[Communication.Confidential.confidentialMessageSent]
+      refine ⟨j, ?_⟩
+      exact sent
+    apply Communication.Confidential.confidentialMessageSent_participantCompromised_implies_attackerKnows
+    . exact comp
+    . exact sent
 
 theorem compromisedProtocolRun_properties:
   let tr := (compromisedProtocolRun.run Trace.empty).snd.val
@@ -171,12 +202,19 @@ theorem compromisedProtocolRun_properties:
     refine ⟨ ?_, ?_ ⟩
     . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
       grind
-    -- let r := Traceful.PreservesReachability_to_Post compromisedProtocolRun_preservesReachability
+    let r := Traceful.PreservesReachability_to_Post compromisedProtocolRun_preservesReachability
+    simp at r
     -- simp at r
     refine ⟨ 3, ?_, ?_ ⟩
     . simp[Communication.Confidential.confidentialMessageSentAt]
       native_decide
-    . sorry
+    . apply Communication.Confidential.confidentialMessageSent_participantCompromisedAt_implies_attackerKnows
+      . sorry
+      . sorry
+      . sorry
+      . sorry
+      . sorry
+      . sorry
     done
 
 #print axioms compromisedProtocolRun_properties
@@ -259,9 +297,9 @@ theorem honest_from_attackerProtocolRun_properties:
     . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
       grind
     simp only[Communication.Confidential.confidentialMessageSentAt, DY.Trace.EventLoggedAt_eq_getEventAt]
-    refine ⟨ 3, ?_, ?_ ⟩
-    . sorry
-    . sorry
+    refine ⟨ 1, msg, ⟨ ?_, ?_ ⟩ ⟩
+    . sorry -- native_decide
+    . grind[Literal.attacker_knows_literalToBytes]
 
 #print axioms honest_from_attackerProtocolRun_properties
 

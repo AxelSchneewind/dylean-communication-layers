@@ -11,6 +11,13 @@ import all DY.Actions.ProtocolEvent
 
 namespace DY.ProtocolEvent
 
+public
+abbrev logEvent.reachability
+  {EventT}
+  [ExecTraceTypes]
+  [ExecTraceTypes.Has (ProtocolEvent.ExecEntryT EventT)]
+  : ReachabilityConfig := ReachabilityConfig.make (fun (x: EventT) => logEvent x)
+
 
 public
 theorem logEvent.preservesReachability
@@ -18,6 +25,7 @@ theorem logEvent.preservesReachability
   [ExecTraceTypes]
   [ExecTraceTypes.Has (ProtocolEvent.ExecEntryT EventT)]
   (config : ReachabilityConfig)
+  -- [ReachabilityConfig.Has (appendEntry.reachability (ExecEntryT:=ProtocolEvent.ExecEntryT EventT)) config ]
   (event : EventT)
   : (ProtocolEvent.logEvent event).PreservesReachability config (fun _x => True) (fun _out tr => tr.EventLogged event) := by
     dsimp only [ProtocolEvent.logEvent, Traceful.PreservesReachability]
