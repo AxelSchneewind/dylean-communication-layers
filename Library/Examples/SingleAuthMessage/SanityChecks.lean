@@ -82,10 +82,11 @@ theorem honestProtocolRun_properties
     . native_decide
     . native_decide
     . native_decide
-    have sent : Communication.Authenticated.authenticatedMessageSentAt tr alice bob witness.payload 3 := by
-      simp[Communication.Authenticated.authenticatedMessageSentAt]
-      native_decide
-    exact Communication.Authenticated.authenticatedMessageSentAt_implies_attackerKnows sent
+    suffices Communication.Authenticated.authenticatedMessageSentAt tr alice bob witness.payload 3 by
+      have := Communication.Authenticated.authenticatedMessageSentAt_implies_attackerKnows
+      grind
+    simp[Communication.Authenticated.authenticatedMessageSentAt]
+    native_decide
 
 
 #print axioms honestProtocolRun_properties

@@ -137,7 +137,7 @@ variable
 @[grind .]
 public
 theorem authenticatedMessageSentAt_implies_attackerKnows
-    {tr : ExecTrace} {sender receiver : Participant} {bytes : Bytes} {i : Nat}
+    (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : authenticatedMessageSentAt tr sender receiver bytes i
     → bytes.AttackerKnows tr
   := by
@@ -151,7 +151,7 @@ theorem authenticatedMessageSentAt_implies_attackerKnows
 @[grind .]
 public
 theorem authenticatedMessageSent_implies_attackerKnows
-    {tr : ExecTrace} {sender receiver : Participant} {bytes : Bytes}
+    (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
   : authenticatedMessageSent tr sender receiver bytes
     → bytes.AttackerKnows tr
   := by
