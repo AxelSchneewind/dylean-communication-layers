@@ -335,9 +335,8 @@ where
       subst b
       simp at attackerKnows
       have : (CommunicationLabel entry.receiver).isCorrupt tr := by
-        simp[CommunicationLabel]
-        grind[participantCompromised_le]
-      obtain ⟨ pub, invBefore ⟩ := invBefore
+        grind[CommunicationLabel, participantCompromised_le]
+      obtain pub | invBefore := invBefore
       . grind
       . have : (entry.payload.label trBefore).canFlow (CommunicationLabel entry.receiver) tr := by grind
         grind[Label.canFlow]
