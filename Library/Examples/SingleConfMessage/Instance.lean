@@ -16,7 +16,6 @@ public section
 instance: HasExecBytes where
 
 #combine +toplevel into
-  -- ExecEntryT,
   ExecEntryT,
   baseAttackerKnowledge,
 from
@@ -28,19 +27,6 @@ from
   ProtocolEvent single_message_receive_event,
   PersistentLocalState.CompromisableState single_message_send_state,
   PersistentLocalState.CompromisableState single_message_receive_state
-
--- #combine +toplevel into
---   baseAttackerKnowledge,
--- from
---   Network,
---   Communication.Confidential,
---   Communication.Confidential.Compromise,
---   Communication.Confidential.Compromise.DecryptLater,
---   Random,
---   ProtocolEvent single_message_send_event,
---   ProtocolEvent single_message_receive_event,
---   PersistentLocalState.CompromisableState single_message_send_state,
---   PersistentLocalState.CompromisableState single_message_receive_state
 
 instance: HasExecTrace where
 
@@ -60,8 +46,7 @@ instance /-[Repr Communication.ExecEntryT]-/ : Repr ExecTrace.Entry where
     | ⟨ 0, s ⟩ => "network: " ++ (repr s.msg)
     -- how to used the (Repr ExecEntryT)-Instance from communication here?
     | ⟨ 1, e ⟩ => "communication (" ++ e.sender ++ " → " ++ e.receiver ++ "): " ++ (repr e.payload)
-    | ⟨ 2, c ⟩ => match c with
-        | ⟨ 0, {ev} ⟩ => repr ev
+    | ⟨ 2, c ⟩ => "compromised " ++ repr c.participant
     | ⟨ 3, r ⟩ => "random: " ++ (repr r.length) ++ "B sampled"
     | ⟨ 4, {ev} ⟩ => "send event " ++ ev.sender ++ ": " ++ (repr ev.msg.payload)
     | ⟨ 5, {ev} ⟩ => "recv event " ++ ev.receiver ++ ": " ++ (repr ev.msg.payload)

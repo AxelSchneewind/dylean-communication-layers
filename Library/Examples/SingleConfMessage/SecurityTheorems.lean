@@ -55,8 +55,8 @@ theorem message_confidentiality'
     tr.EventLoggedAt ({sender, receiver, msg} : single_message_send_event) send_time →
     ¬ ( -- attacker can only learn message by compromising receiver communication keys or participant states
       Communication.Confidential.participantCompromised tr receiver
-      ∨ ∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr
-      ∨ ∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr
+      ∨ (∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr)
+      ∨ (∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr)
     ) →
     ¬ msg.payload.AttackerKnows tr
     := by
