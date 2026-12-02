@@ -207,6 +207,8 @@ theorem compromisedProtocolRun_properties:
     refine ⟨ ?_, ?_ ⟩
     . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
       grind
+    have post := Traceful.PreservesReachability_to_Post compromisedProtocolRun_preservesReachability
+    simp at post
 
     let bytes := (compromisedProtocolRun.run Trace.empty).fst.get (by native_decide)
     have : Communication.Confidential.confidentialMessageSentAt tr alice bob bytes 3 := by
@@ -228,6 +230,127 @@ end compromised
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+section compromised_after_send
+
+def compromised_after_sendProtocolRun : Traceful Bytes := do
+  let i ← prepare_message alice bob
+  let j ← send_message alice bob i
+  let msg' ← Communication.Confidential.receiveConfidential alice bob j
+  let _ ← Communication.Confidential.compromiseParticipant bob
+  let _ ← receive_message alice bob j
+  return msg'
+
+def compromised_after_send_trace := (compromised_after_sendProtocolRun.run Trace.empty).snd.val
+#eval compromised_after_send_trace
+
+#guard (compromised_after_sendProtocolRun.run Trace.empty).fst.isSome
+
+theorem compromised_after_sendProtocolRun_preservesReachability
+  : compromised_after_sendProtocolRun.PreservesReachability reachability (fun _ => True) (fun m tr => m.AttackerKnows tr)
+:= by
+  unfold compromised_after_sendProtocolRun
+  intro tr tr_inv _
+
+  -- prepare_message
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply prepare_message.preservesReachability _ alice bob
+  . assumption
+  . assumption
+  intro i tr post tr_inv le
+  obtain ⟨msg', event⟩ := post
+
+  -- send_message
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply send_message.preservesReachability _ alice bob msg' i msg'.payload
+  . assumption
+  . grind
+  intro j tr post tr_inv le
+
+  -- -- cannot use this as the last statement?
+  -- receiveConfidential
+  apply Traceful.PreservesReachabilityFrom_bind
+  -- . apply Traceful.PreservesReachability_base Communication.Confidential.receiveConfidential.reachability _ (alice, bob, j)
+  . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
+  . assumption
+  . grind
+  intro msg_bytes tr post tr_inv le
+
+  -- compromiseParticipant
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply Communication.Confidential.compromiseParticipant.preservesReachability _ (bob)
+  . assumption
+  . assumption
+  intro _ tr post tr_inv le
+
+  -- receive_message
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply Traceful.PreservesReachability_base receive_message.reachability _ (alice, bob, j)
+  . assumption
+  . assumption
+  intro k tr post tr_inv le
+
+  apply Traceful.PreservesReachabilityFrom_pure
+  . grind
+  . have comp : Communication.Confidential.participantCompromised tr bob := by
+      grind[Communication.Confidential.participantCompromised_le]
+    have sent : Communication.Confidential.confidentialMessageSentAt tr alice bob msg_bytes j := by
+      grind[Communication.Confidential.confidentialMessageSentAt_le]
+    have sent : Communication.Confidential.confidentialMessageSent tr alice bob msg_bytes := by
+      simp[Communication.Confidential.confidentialMessageSent]
+      refine ⟨j, ?_⟩
+      exact sent
+    apply Communication.Confidential.confidentialMessageSent_participantCompromised_implies_attackerKnows
+    . exact comp
+    . exact sent
+
+theorem compromised_after_sendProtocolRun_properties:
+  let tr := (compromisedProtocolRun.run Trace.empty).snd.val
+  let bytes := (compromisedProtocolRun.run Trace.empty).fst.get (by native_decide)
+  tr.Reachable reachability ∧
+  ∃ (tr1 tr2 : Nat),
+    Communication.Confidential.confidentialMessageSentAt tr alice bob bytes tr1
+    ∧ Communication.Confidential.participantCompromisedAt tr bob tr2
+    ∧ bytes.AttackerKnows tr
+  := by
+    intro tr
+    refine ⟨ ?_, ?_ ⟩
+    . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
+      grind
+    have post := Traceful.PreservesReachability_to_Post compromisedProtocolRun_preservesReachability
+    simp at post
+
+    let bytes := (compromisedProtocolRun.run Trace.empty).fst.get (by native_decide)
+    have : Communication.Confidential.confidentialMessageSentAt tr alice bob bytes 3 := by
+      simp[Communication.Confidential.confidentialMessageSentAt]
+      native_decide
+    have : Communication.Confidential.participantCompromisedAt tr bob 4 := by
+      simp[Communication.Confidential.participantCompromisedAt]
+      native_decide
+    have : bytes.AttackerKnows tr := by
+      apply Communication.Confidential.confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
+      . assumption
+      . assumption
+    grind
+    done
+
+#print axioms compromisedProtocolRun_properties
+
+end compromised_after_send
 
 
 
@@ -290,20 +413,27 @@ theorem honest_from_attackerProtocolRun_preservesReachability
   . grind
   . grind
 
-theorem honest_from_attackerProtocolRun_properties:
-  let tr := (compromisedProtocolRun.run Trace.empty).snd.val
+theorem honest_from_attackerProtocolRun_properties
+  [DecidableEq Bytes]
+: let tr := (compromisedProtocolRun.run Trace.empty).snd.val
   tr.Reachable reachability ∧
-  ∃ (tr1 : Nat) (bytes: Bytes),
-  Communication.Confidential.confidentialMessageSentAt tr alice bob bytes tr1
-  ∧ bytes.AttackerKnows tr
+  ∃ (tr1 : Nat),
+  Communication.Confidential.confidentialMessageSentAt tr alice bob msg tr1
+  ∧ msg.AttackerKnows tr
   := by
     intro tr
     refine ⟨ ?_, ?_ ⟩
     . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
       grind
-    simp only[Communication.Confidential.confidentialMessageSentAt, DY.Trace.EventLoggedAt_eq_getEventAt]
-    refine ⟨ 1, msg, ⟨ ?_, ?_ ⟩ ⟩
-    . sorry -- native_decide
+    refine ⟨ 0, ⟨ ?_, ?_ ⟩ ⟩
+    . simp only[Communication.Confidential.confidentialMessageSentAt]
+      let xentry : Communication.Confidential.ExecEntryT := {sender:=alice, receiver:=bob, payload:=msg}
+      let entry : Option Communication.Confidential.ExecEntryT := tr.at? 0
+      let entry : Option ExecEntryT := tr.at? 0
+      have : entry.isSome := by native_decide
+      have : (entry.get (by assumption)).id = 7 := by native_decide
+      -- native_decide
+      sorry
     . grind[Literal.attacker_knows_literalToBytes]
 
 #print axioms honest_from_attackerProtocolRun_properties
