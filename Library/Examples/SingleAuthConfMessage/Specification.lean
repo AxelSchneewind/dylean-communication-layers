@@ -79,6 +79,7 @@ deriving DecidableEq
 
 public
 structure single_message_receive_event where
+  sender : Participant
   receiver : Participant
   msg : single_message
 deriving DecidableEq
@@ -207,7 +208,7 @@ public
 def receive_message (sender receiver : Participant) (msg_id : Nat) : Traceful Nat := do
   let msg_bytes ← Communication.AuthenticatedConfidential.receiveAuthenticatedConfidential sender receiver msg_id
   let msg : single_message := {payload:=msg_bytes}
-  ProtocolEvent.logEvent ({receiver, msg} : single_message_receive_event )
+  ProtocolEvent.logEvent ({sender, receiver, msg} : single_message_receive_event )
   let state_id ← PersistentLocalState.storeLocalState receiver ({msg} : single_message_receive_state)
   return state_id
 

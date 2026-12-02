@@ -5,6 +5,8 @@ public import Library.Communication
 public import Library.Examples.SingleAuthConfMessage.Specification
 import all Library.Examples.SingleAuthConfMessage.Specification
 
+import DY.Trace.Manipulation
+
 namespace DY.Example.SingleAuthConfMessage
 
 open DY.Comparse
@@ -195,7 +197,6 @@ instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_me
   invariant tr ev := ev.msg.payload.Invariant tr ∧
     (ev.msg.payload.label tr) = (single_message_label ev.sender ev.receiver ev.msg)
 
-
 -- we don't know where the message came from
 instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event) where
   invariant tr ev :=
@@ -348,11 +349,15 @@ theorem receive_message.proof
       step with ⟨ ⟩ by
         simp[ProtocolEvent.EventInv.invariant]
         simp at conf
-        rcases conf with pub | inv
+        by_cases pub : msg_bytes.Publishable tr
         . left; trivial
-        . simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedAuthenticatedConfidential] at inv
-          right; grind
-
+        . let conf := conf pub
+          simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential] at conf
+          right;
+          constructor
+          . grind
+            -- cannot be proven? Adjust event invariant?
+          . sorry
       -- PersistentLocalState.storeLocalState
       hoist; step_intro
       have : single_message_receive_state.Invariant.invariant receiver state tr := by
