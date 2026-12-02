@@ -57,12 +57,9 @@ theorem message_confidentiality'
       Communication.Confidential.participantCompromised tr receiver
       ∨ (∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr)
       ∨ (∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr)
-    ) →
-    ¬ msg.payload.AttackerKnows tr
+    ) → ¬ msg.payload.AttackerKnows tr
     := by
-      intro tr h_reach h_event h_no_compromise
-      apply byContradiction
-      intro knows
-      simp at knows
-      let := message_confidentiality sender receiver msg send_time tr h_reach h_event knows
-      contradiction
+      intro tr h_reach h_event
+      rw[Decidable.not_imp_not]
+      have := message_confidentiality sender receiver msg send_time tr h_reach h_event
+      grind
