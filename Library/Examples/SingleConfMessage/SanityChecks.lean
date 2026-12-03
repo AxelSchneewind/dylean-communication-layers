@@ -100,15 +100,16 @@ theorem honestProtocolRun_properties:
         refine ⟨?_,?_⟩
         . simp[Communication.Confidential.participantCompromised, Communication.Confidential.participantCompromisedAt]
           sorry
-        rw[not_exists]; intro s
-        rw[not_exists]; intro r
-        rw[not_or]
-
-        refine ⟨?_,?_⟩
-        . simp[PersistentLocalState.LocalStateCompromised, PersistentGlobalState.GlobalStateCompromised, Trace.EventLogged]
-          intro x
+        rw[not_or];
+        repeat rw[not_exists];
+        constructor
+        . intro part
+          rw[not_exists]; intro receiver
+          simp[PersistentLocalState.LocalStateCompromised]
           sorry
-        . sorry
+        . intro part
+          simp[PersistentLocalState.LocalStateCompromised]
+          sorry
     refine ⟨ ?_, ?_, ?_ ⟩
     native_decide
     native_decide
@@ -376,8 +377,7 @@ end compromised_after_send
 section honest_from_attacker
 
 def honest_from_attackerProtocolRun : Traceful Unit := do
-  -- attacker prepares msg for bob
-  -- let _msg ← prepare_message alice bob
+  -- attacker prepared msg for bob
   let j ← Communication.Confidential.sendConfidentialAttacker alice bob msg
   let _ ← receive_message alice bob j
   return ()
@@ -415,7 +415,7 @@ theorem honest_from_attackerProtocolRun_preservesReachability
 
 theorem honest_from_attackerProtocolRun_properties
   [DecidableEq Bytes]
-: let tr := (compromisedProtocolRun.run Trace.empty).snd.val
+: let tr := (honest_from_attackerProtocolRun.run Trace.empty).snd.val
   tr.Reachable reachability ∧
   ∃ (tr1 : Nat),
   Communication.Confidential.confidentialMessageSentAt tr alice bob msg tr1
@@ -423,17 +423,11 @@ theorem honest_from_attackerProtocolRun_properties
   := by
     intro tr
     refine ⟨ ?_, ?_ ⟩
-    . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
+    . apply Traceful.PreservesReachability_to_Reachable honest_from_attackerProtocolRun_preservesReachability
       grind
     refine ⟨ 0, ⟨ ?_, ?_ ⟩ ⟩
     . simp only[Communication.Confidential.confidentialMessageSentAt]
-      let xentry : Communication.Confidential.ExecEntryT := {sender:=alice, receiver:=bob, payload:=msg}
-      let entry : Option Communication.Confidential.ExecEntryT := tr.at? 0
-      let entry : Option ExecEntryT := tr.at? 0
-      have : entry.isSome := by native_decide
-      have : (entry.get (by assumption)).id = 7 := by native_decide
-      -- native_decide
-      sorry
+      native_decide
     . grind[Literal.attacker_knows_literalToBytes]
 
 #print axioms honest_from_attackerProtocolRun_properties
