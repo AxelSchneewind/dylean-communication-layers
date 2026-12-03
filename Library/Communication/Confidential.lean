@@ -21,6 +21,8 @@ variable [BytesFunctor]
 
 section Execution
 
+section compromise
+
 namespace Compromise
 
 public
@@ -35,10 +37,7 @@ instance : Repr CommunicationCompromiseEvent where
 public
 abbrev ExecEntryT := CommunicationCompromiseEvent
 
-
 end Compromise
-
-section compromise
 
 variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT] -- [ExecTraceTypes.Has Compromise.ExecEntryT2]
 
@@ -85,9 +84,6 @@ instance [Repr Bytes] : Repr ExecEntryT where
 
 variable [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
 
--- Still add attacker function here that does not require higher layer predicates
--- and requires message to be known?
--- How about receive? Attacker can learn from trace entry after compromising.
 public
 def sendConfidentialAttacker (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
   let entry := ({sender, receiver, payload:=msg}: ExecEntryT)
@@ -291,13 +287,12 @@ def Compromise.baseAttackerKnowledge
 
 
 variable
-    [BytesFunctor] [ExecTraceTypes]
-    [BaseAttackerKnowledge] [AttackerKnowledge]
+    [ExecTraceTypes]
     [ExecTraceTypes.Has ExecEntryT]
     [ExecTraceTypes.Has Compromise.ExecEntryT]
+    [BaseAttackerKnowledge] [AttackerKnowledge]
     [BaseAttackerKnowledge.Has baseAttackerKnowledge]
     [BaseAttackerKnowledge.Has Compromise.baseAttackerKnowledge]
-    -- [BaseAttackerKnowledge.Has Compromise.DecryptLater.baseAttackerKnowledge]
 
 @[grind .]
 public
@@ -349,10 +344,6 @@ theorem confidentialMessageSent_participantCompromised_implies_attackerKnows
     apply confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     exact comp
     exact sent
-
-end AttackerKnows
-
-
 
 -- if attacker learns bytes from entry,
 -- then the bytes must be publishable
@@ -444,30 +435,30 @@ where
         grind
     sorry
 
+end AttackerKnows
+
+
+
 
 
 @[instance]
 theorem compromiseParticipant.proof
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
   [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
   [TraceInvariant.Has Compromise.ProofEntryT]
   (participant: Participant)
   : HoareTriple (compromiseParticipant participant) (fun _ => True) (fun _ tr => participantCompromised tr.erase participant )
 := by
   unfold compromiseParticipant
-  let entry := ({participant}:Compromise.CommunicationCompromiseEvent)
+  let entry : Compromise.ProofEntryT := {participant}
   step with ⟨ fun _ => entry ⟩ by
     simp[SubTraceInvariant.invariant, ErasableProofEntry.erase]
     grind
   simp[participantCompromised, participantCompromisedAt]
 
-  --
+  -- TODO: make reusable?
   have h_at?_x : tr.at? x = some entry := by assumption
   have h_erase_at?_x : tr.erase.at? x = some entry := by
     simp[Trace.at?_eq_some] at h_at?_x
@@ -477,55 +468,18 @@ theorem compromiseParticipant.proof
 
 
 
-
-@[instance]
-public
-theorem sendConfidentialAttacker.proof
+variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [BytesInvariants] [BytesInvariantsProofs]
   [CommunicationInvariants]
   [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
-  (sender receiver: Participant)
-  (msg: Bytes)
-  : HoareTriple
-    (sendConfidentialAttacker sender receiver msg)
-    (fun tr => msg.Publishable tr)
-    (fun i tr => confidentialMessageSentAt tr.erase sender receiver msg i)
-:= by
-  apply HoareTriple.mk
-  unfold sendConfidentialAttacker
-  dsimp only
-  -- appendEntry
-  let entry : ExecEntryT := ({sender, receiver, payload:=msg}:ExecEntryT)
-  step with ⟨ fun _ => entry ⟩ by
-    simp_all [ErasableProofEntry.erase, SubTraceInvariant.invariant]
-    grind
-  unfold confidentialMessageSentAt
-  have h_at?_x : tr.at? x = some entry := by assumption
-  -- TODO: make this a reusable theorem? (also needed for receiveConfidential)
-  have h_erase_at?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some] at h_at?_x
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
-    grind
-  grind
 
 @[instance]
 public
 theorem sendConfidential.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
   (sender receiver: Participant)
   (msg: Bytes)
   : HoareTriple
@@ -540,7 +494,7 @@ theorem sendConfidential.proof
   unfold sendConfidential
   dsimp only
   -- appendEntry
-  let entry : ExecEntryT := ({sender, receiver, payload:=msg}:ExecEntryT)
+  let entry : ProofEntryT := {sender, receiver, payload:=msg}
   step with ⟨ fun _ => entry ⟩ by
     simp_all [ErasableProofEntry.erase, SubTraceInvariant.invariant]
     grind
@@ -556,15 +510,6 @@ theorem sendConfidential.proof
 @[instance]
 public
 theorem receiveConfidential.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
   (sender receiver : Participant)
   (handle: Nat)
   : HoareTriple
@@ -613,6 +558,43 @@ theorem receiveConfidential.proof
     . grind[CommunicationInvariants.confidential_later]
 
 
+
+
+variable
+  [BytesInvariants] [BytesInvariantsProofs]
+  [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT]
+  [TraceInvariant.Has ProofEntryT]
+
+@[instance]
+public
+theorem sendConfidentialAttacker.proof
+  (sender receiver: Participant)
+  (msg: Bytes)
+  : HoareTriple
+    (sendConfidentialAttacker sender receiver msg)
+    (fun tr => msg.Publishable tr)
+    (fun i tr => confidentialMessageSentAt tr.erase sender receiver msg i)
+:= by
+  apply HoareTriple.mk
+  unfold sendConfidentialAttacker
+  dsimp only
+  -- appendEntry
+  let entry : ProofEntryT := {sender, receiver, payload:=msg}
+  step with ⟨ fun _ => entry ⟩ by
+    simp_all [ErasableProofEntry.erase, SubTraceInvariant.invariant]
+    grind
+  unfold confidentialMessageSentAt
+  have h_at?_x : tr.at? x = some entry := by assumption
+  -- TODO: make this a reusable theorem? (also needed for receiveConfidential)
+  have h_erase_at?_x : tr.erase.at? x = some entry := by
+    simp[Trace.at?_eq_some] at h_at?_x
+    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+    grind
+  grind
+
 end Proof
 
 
@@ -659,11 +641,15 @@ theorem sendConfidential.preservesReachability
   . assumption
   . trivial
 
+-- TODO: how
 public
 theorem receiveConfidential.preservesReachability
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
   (config : ReachabilityConfig)
   (sender receiver : Participant) (handle : Nat)
-  : (receiveConfidential sender receiver handle).PreservesReachability config (fun _x => True) (fun bytes tr => confidentialMessageSentAt tr sender receiver bytes handle) := by
+  : (receiveConfidential sender receiver handle).PreservesReachability config
+      (fun tr => (∃ bytes, confidentialMessageSentAt tr sender receiver bytes handle) ∧ participantCompromised tr receiver)
+      (fun bytes tr => confidentialMessageSentAt tr sender receiver bytes handle) := by
   dsimp only [receiveConfidential, Traceful.PreservesReachability]
   dsimp only[confidentialMessageSentAt]
   intro tr h_reach h_pre
@@ -677,8 +663,6 @@ theorem receiveConfidential.preservesReachability
   -- preserve reachability from guard
   apply Traceful.PreservesReachabilityFrom_bind
   . simp[guard]
-    by_cases h : entry.receiver = receiver
-    . sorry
     . sorry
   . assumption
   . sorry
