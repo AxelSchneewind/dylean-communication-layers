@@ -18,8 +18,7 @@ public
 instance [BytesFunctor] : DY.Printing.PayloadPrinter ExecEntryT where
   tag := "Communication.Authenticated.Compromise"
   render _bytes _st := "communication was compromised"
-  principal st := match st with
-                  | ⟨ 0, {ev:={participant}} ⟩ => participant
+  principal st := st.participant
 
 public
 def entryPrinter [BytesFunctor] [DY.Printing.PayloadPrinter ExecEntryT] : DY.Printing.EntryPrinter ExecEntryT :=

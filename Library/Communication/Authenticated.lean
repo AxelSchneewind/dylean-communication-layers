@@ -5,13 +5,18 @@ public import DY.Bytes
 public import DY.Actions.PersistentLocalState
 import DY.Meta.Step
 
-public import DyleanExtensions
+public import DyleanExtensions.Trace.Basic
+public import DyleanExtensions.Trace.Reachability
+public import DyleanExtensions.Manipulation
+public import DyleanExtensions.ProtocolEvent
 
 namespace DY.Communication.Authenticated
 
 variable [BytesFunctor]
 
 section Execution
+
+section compromise
 
 namespace Compromise
 
@@ -20,29 +25,40 @@ structure CommunicationCompromiseEvent where
   participant: Participant
   deriving DecidableEq
 
-#combine into ExecEntryT, baseAttackerKnowledge from ProtocolEvent CommunicationCompromiseEvent
+public
+instance : Repr CommunicationCompromiseEvent where
+  reprPrec e _ := "compromised: " ++ e.participant
+
+public
+abbrev ExecEntryT := CommunicationCompromiseEvent
 
 end Compromise
-
-section compromise
 
 variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
 
 public
-def compromiseParticipant (participant : Participant): Traceful Unit := do
-  ProtocolEvent.logEvent (Compromise.CommunicationCompromiseEvent.mk participant)
+def compromiseParticipant (participant : Participant): Traceful Nat := do
+  appendEntry (Compromise.CommunicationCompromiseEvent.mk participant)
 
 @[expose]
 public
 def participantCompromisedAt (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
-  := tr.EventLoggedAt (Compromise.CommunicationCompromiseEvent.mk participant) i
+  := tr.at? i = some (Compromise.CommunicationCompromiseEvent.mk participant)
 
 public
 def participantCompromised (tr : ExecTrace) (participant : Participant) : Prop
   := ∃ i, participantCompromisedAt tr participant i
 
-end compromise
+omit [BytesFunctor]
+@[grind .]
+public
+theorem participantCompromisedAt_implies_participantCompromised
+  (tr : ExecTrace) (participant : Participant) (i : Nat) :
+    participantCompromisedAt tr participant i → participantCompromised tr participant
+  := by
+    grind[participantCompromised]
 
+end compromise
 
 
 public
@@ -55,12 +71,6 @@ structure ExecEntryT where
 public
 instance [Repr Bytes] : Repr ExecEntryT where
   reprPrec e _ := "communication: " ++ (repr e.payload) ++ " (" ++ e.sender ++ " → " ++ e.receiver ++ ")"
-
-
-public
-def baseAttackerKnowledge [ExecTraceTypes]: SubBaseAttackerKnowledge ExecEntryT where
-  attackerKnows _ entry msg := entry.payload = msg
-
 
 variable [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
 
@@ -130,6 +140,14 @@ tr1 ≤ tr2, authenticatedMessageSent tr1 sender receiver bytes
 
 section AttackerKnows
 
+public
+def baseAttackerKnowledge [ExecTraceTypes] : SubBaseAttackerKnowledge ExecEntryT where
+  attackerKnows _tr entry msg := entry.payload = msg
+
+public
+def Compromise.baseAttackerKnowledge [ExecTraceTypes] : SubBaseAttackerKnowledge Compromise.ExecEntryT where
+  attackerKnows _tr _entry _msg := False
+
 variable
     [BaseAttackerKnowledge] [AttackerKnowledge]
     [BaseAttackerKnowledge.Has baseAttackerKnowledge]
@@ -198,14 +216,22 @@ section Proof
 
 namespace Compromise
 
-public instance
-  [ExecTraceTypes] [ProofTraceTypes]
-  : ProtocolEvent.EventInv CommunicationCompromiseEvent
-  where
-    invariant _ _ := True
+public
+abbrev ProofEntryT := ExecEntryT
 
-#combine into ProofEntryT, SubTraceInvariant, SubBaseAttackerKnowledgeTheorem from
-  ProtocolEvent CommunicationCompromiseEvent
+public
+instance: ErasableProofEntry ExecEntryT ProofEntryT := ErasableProofEntry.default ExecEntryT
+
+public
+instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
+
+public
+instance
+  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
+  [ProofTraceTypes]
+  : SubTraceInvariant ProofEntryT
+where
+  invariant _ _ := True
 
 end Compromise
 
@@ -248,6 +274,7 @@ public
 theorem authenticatedMessageSentAt_imp_CommunicationInvariants
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
   [CommunicationInvariants]
+  [SubTraceInvariant Compromise.ProofEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT] [ProofTraceTypes.Has Compromise.ProofEntryT] [TraceInvariant.Has Compromise.ProofEntryT]
   [ExecTraceTypes.Has ExecEntryT] [ProofTraceTypes.Has ProofEntryT] [TraceInvariant.Has ProofEntryT]
   (sender receiver: Participant) (bytes: Bytes)
@@ -265,13 +292,13 @@ theorem authenticatedMessageSentAt_imp_CommunicationInvariants
   simp [authenticatedMessageSentAt, Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase] at h_ev
   grind
 
-
 public
 instance baseAttackerKnowledgeTheorem
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
   [CommunicationInvariants]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [SubTraceInvariant Compromise.ProofEntryT]
   [TraceInvariant.Has Compromise.ProofEntryT]
   [ExecTraceTypes.Has ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
@@ -284,6 +311,19 @@ where
     simp [baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
     rw [←attackerKnows]
     grind
+
+public
+instance Compromise.baseAttackerKnowledgeTheorem
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [SubTraceInvariant Compromise.ProofEntryT]
+  [TraceInvariant.Has Compromise.ProofEntryT]
+  : SubBaseAttackerKnowledgeTheorem Compromise.ProofEntryT Compromise.baseAttackerKnowledge
+where
+  pf trBefore entry b := by
+    intro invBefore attackerKnows
+    simp [baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
 
 @[instance]
 theorem compromiseParticipant.proof
@@ -300,24 +340,33 @@ theorem compromiseParticipant.proof
   : HoareTriple (compromiseParticipant participant) (fun _ => True) (fun _ tr => participantCompromised tr.erase participant )
 := by
   unfold compromiseParticipant
-  step by simp[ProtocolEvent.EventInv.invariant]
-  trivial
+  let entry : Compromise.CommunicationCompromiseEvent := {participant}
+  step with ⟨ fun _ => entry⟩ by
+    simp[SubTraceInvariant.invariant, ErasableProofEntry.erase]
+    grind
+  simp[participantCompromised, participantCompromisedAt]
+  have h_at?_x : tr.at? x = some entry := by assumption
+  -- TODO: make this a reusable theorem?
+  have h_erase_at?_x : tr.erase.at? x = some entry := by
+    simp[Trace.at?_eq_some] at h_at?_x
+    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+    grind
+  grind
+
 
 variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [BytesInvariants]
   [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT]
+  [TraceInvariant.Has ProofEntryT]
 
 @[instance]
 public
 theorem sendAuthenticatedAttacker.proof
   [BytesInvariantsProofs]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
   (sender receiver: Participant)
   (msg: Bytes)
   : HoareTriple
@@ -347,12 +396,6 @@ theorem sendAuthenticatedAttacker.proof
 public
 theorem sendAuthenticated.proof
   [BytesInvariantsProofs]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
   (sender receiver: Participant)
   (msg: Bytes)
   : HoareTriple
@@ -383,10 +426,6 @@ theorem sendAuthenticated.proof
 public
 theorem receiveAuthenticated.proof
   [BytesInvariantsProofs]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
   (sender : Participant)
   (handle: Nat)
   : HoareTriple
@@ -431,25 +470,22 @@ end Proof
 
 section Reachability
 
-
 section
-
-variable
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
 
 omit [BytesFunctor]
 
 -- compromisedProtocolRun_preservesReachability needs postcondition of compromiseParticipant
 public
 theorem compromiseParticipant.preservesReachability
+  [ExecTraceTypes]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
   (config : ReachabilityConfig)
   (alice : Participant)
-  : (compromiseParticipant alice).PreservesReachability config (fun _x => True) (fun _out tr => participantCompromised tr alice) := by
-  dsimp only [compromiseParticipant, Traceful.PreservesReachability]
+  : (compromiseParticipant alice).PreservesReachability config (fun _x => True) (fun i tr => participantCompromisedAt tr alice i) := by
+  dsimp only [compromiseParticipant]
   intro tr h_reach h_pre
-  simp[participantCompromised, participantCompromisedAt]
-  apply ProtocolEvent.logEvent.preservesReachability
+  simp[participantCompromisedAt]
+  apply appendEntry.preservesReachability
   . assumption
   . trivial
 section
