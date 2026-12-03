@@ -6,6 +6,7 @@ public import Library.Examples.SingleConfMessage.Specification
 import all Library.Examples.SingleConfMessage.Specification
 
 import DY.Actions.PersistentLocalState
+import all DyleanExtensions.Actions.PersistentLocalState
 
 namespace DY.Example.SingleConfMessage
 
@@ -398,16 +399,17 @@ public
 theorem send_message.preservesReachability
   (config : ReachabilityConfig)
   (sender receiver : Participant) (msg: single_message) (state_id : Nat) (bytes: Bytes)
-  : (send_message sender receiver state_id).PreservesReachability config (fun tr => tr.EventLogged (single_message_send_event.mk sender receiver msg)) (fun index tr => Communication.Confidential.confidentialMessageSentAt tr sender receiver bytes index) := by
-  -- TODO
-  sorry
-  -- dsimp only [send_message, Traceful.PreservesReachability]
-  -- intro tr h_reach h_pre
-  -- apply PersistentLocalState.getLocalState.preservesReachability
-  -- simp[participantCompromised, participantCompromisedAt]
-  -- apply ProtocolEvent.logEvent.preservesReachability
-  -- . assumption
-  -- . trivial
+  : (send_message sender receiver state_id).PreservesReachability config
+    (fun tr => tr.EventLogged (single_message_send_event.mk sender receiver msg))
+    (fun index tr => Communication.Confidential.confidentialMessageSentAt tr sender receiver bytes index)
+:= by
+  dsimp only [send_message, Traceful.PreservesReachability]
+  intro tr h_reach h_pre
+  apply PersistentLocalState.getLocalState.preservesReachability
+  simp[participantCompromised, participantCompromisedAt]
+  apply ProtocolEvent.logEvent.preservesReachability
+  . assumption
+  . trivial
 
 end
 
