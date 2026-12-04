@@ -230,7 +230,7 @@ theorem honest_from_attackerProtocolRun_preservesReachability
 
   -- compromiseParticipant
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Communication.AuthenticatedConfidential.compromiseParticipant.preservesReachability _ bob
+  . apply Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality.preservesReachability _ _ bob
   . assumption
   . grind
   intro i tr post tr_inv le
