@@ -57,6 +57,7 @@ def participantAuthenticationCompromisedAt
   (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
     := tr.at? i = some (Compromise.Event.Authentication participant)
 
+@[expose]
 public
 def participantAuthenticationCompromised
   (tr : ExecTrace) (participant : Participant) : Prop
@@ -73,6 +74,7 @@ def participantConfidentialityCompromisedAt
   (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
     := tr.at? i = some (Compromise.Event.Confidentiality participant)
 
+@[expose]
 public
 def participantConfidentialityCompromised
   (tr : ExecTrace) (participant : Participant) : Prop
