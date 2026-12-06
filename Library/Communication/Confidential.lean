@@ -305,7 +305,7 @@ theorem confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     simp[confidentialMessageSentAt] at sent
     simp[participantCompromisedAt] at comp
     have : send_time ≠ comp_time := by
-      -- TODO:
+      -- QUESTION:
       -- different types of entries => indices differ
       -- requires that there is no way to project ExecTrace.Entry to both ExecEntryT and Compromise.ExecEntryT
       simp[Trace.at?_eq_some] at sent
@@ -408,8 +408,10 @@ where
     simp [baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
     let ⟨ sender, i, sent ⟩ := attackerKnows
 
-    let send_entry := ({sender, receiver:=entry.participant, payload:=b} : Confidential.ExecEntryT)
-    let send_entry_at : trBefore.at? i = some send_entry := by sorry
+    let send_entry : Confidential.ExecEntryT := {sender, receiver:=entry.participant, payload:=b}
+    let send_entry_at : trBefore.at? i = some send_entry := by
+      -- TODO: complete this
+      sorry
 
     let trp := (trBefore.append entry)
     let tr := (trBefore.erase.append entry)
@@ -431,11 +433,10 @@ where
     have : b.Publishable trp := by
       unfold Bytes.Publishable
       constructor
-      . sorry
+      . -- QUESTION: how to get invariant
+        sorry
       . unfold Label.canFlow
         intro tr h_le _
-        -- subst b
-        -- simp at attackerKnows
         have : (CommunicationLabel entry.participant).isCorrupt tr := by grind[CommunicationLabel]
         have : (send_entry.payload.label trBefore).canFlow (CommunicationLabel send_entry.receiver) tr := by sorry
         have : (send_entry.payload.label trBefore).isCorrupt tr := by sorry
@@ -569,14 +570,6 @@ theorem receiveConfidential.proof
 
 
 
-
-variable
-  [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
 
 @[instance]
 public
