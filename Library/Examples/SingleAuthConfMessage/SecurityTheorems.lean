@@ -24,7 +24,7 @@ theorem message_authentication_and_confidentiality
     tr.Reachable reachability →
     (
       ( tr.EventLoggedAt ({sender, receiver, msg} : single_message_receive_event) receive_time
-        → ¬ (tr.prefix time).EventLogged ({sender, receiver, msg} : single_message_send_event)
+        → ¬ (tr.prefix receive_time).EventLogged ({sender, receiver, msg} : single_message_send_event)
         → Communication.AuthenticatedConfidential.participantAuthenticationCompromised (tr.prefix receive_time) sender)
       ∧
       ( msg.payload.AttackerKnows tr →
@@ -36,13 +36,19 @@ theorem message_authentication_and_confidentiality
     ) := by
       -- requires ReachableImpliesInvariant for Communication
       apply Trace.apply_Reachable_implies_Invariant
-      sorry
-      -- intro tr h_trinv h_send_event h_known
-      -- have send_event_inv := Trace.EventLoggedAt_imp_EventInv _ send_time _ h_trinv h_send_event
-      -- simp [ProtocolEvent.EventInv.invariant] at send_event_inv
-      -- simp_all[single_message_label]--, single_message_state_label, Communication.AuthenticatedConfidential.CommunicationLabel]
-      -- obtain ⟨ bytes_inv, send_event_inv ⟩ := send_event_inv
-      -- have : (msg.payload.label (tr.prefix send_time)).isCorrupt tr.erase := by grind
-      -- rw[send_event_inv] at this
-      -- simp[Label.joinIsCorrupt] at this
-      -- grind[Communication.AuthenticatedConfidential.CommunicationLabel, single_message_send_state_label, single_message_receive_state_label]
+      intro tr h_trinv
+      constructor
+      . -- authentication
+        intro h_send_event h_event
+        have send_event_inv := Trace.EventLoggedAt_imp_EventInv _ receive_time _ h_trinv h_send_event
+        simp [ProtocolEvent.EventInv.invariant] at send_event_inv
+        --- simp_all[single_message_label]--, single_message_state_label, Communication.AuthenticatedConfidential.CommunicationLabel]
+        --- obtain ⟨ bytes_inv, send_event_inv ⟩ := send_event_inv
+        --- have : (msg.payload.label (tr.prefix send_time)).isCorrupt tr.erase := by grind
+        --- rw[send_event_inv] at this
+        --- simp[Label.joinIsCorrupt] at this
+        --- grind[Communication.AuthenticatedConfidential.CommunicationLabel, single_message_send_state_label, single_message_receive_state_label]
+        sorry
+      . -- confidentiality
+        sorry
+      done
