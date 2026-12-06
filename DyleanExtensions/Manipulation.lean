@@ -38,7 +38,8 @@ theorem appendEntry.preservesReachability
     simp only [appendEntry, Traceful.PreservesReachability, Traceful.PreservesReachabilityFrom, Traceful.run_mk]
     intro tr h_reach _
     constructor
-    . sorry
+    . -- QUESTION: how to prove that? See Reachable definition
+      sorry
     . grind[Trace.at?_append]
 
 

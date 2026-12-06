@@ -150,11 +150,11 @@ theorem compromisedProtocolRun_preservesReachability
   . assumption
   . assumption
   intro i tr post tr_inv le
-  obtain ⟨msg', event⟩ := post
+  let ⟨msg', post⟩ := post
 
   -- send_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply send_message.preservesReachability _ alice bob msg' i msg'.payload
+  . apply send_message.preservesReachability _ alice bob i
   . assumption
   . grind
   intro j tr post tr_inv le
@@ -172,10 +172,10 @@ theorem compromisedProtocolRun_preservesReachability
   . assumption
   . constructor
     . grind[Communication.Confidential.participantCompromised_le]
-    . refine ⟨msg'.payload, ?_⟩
+    . refine ⟨msg', ?_⟩
       grind[Communication.Confidential.confidentialMessageSentAt_le]
   intro msg_bytes tr post tr_inv le
-  have : msg'.payload = msg_bytes := by grind[Communication.Confidential.confidentialMessageSentAt]
+  have : msg' = msg_bytes := by grind[Communication.Confidential.confidentialMessageSentAt]
 
   -- receive_message
   apply Traceful.PreservesReachabilityFrom_bind
@@ -280,7 +280,7 @@ theorem compromised_after_sendProtocolRun_preservesReachability
 
   -- send_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply send_message.preservesReachability _ alice bob msg' i msg'.payload
+  . apply send_message.preservesReachability
   . assumption
   . grind
   intro j tr post tr_inv le
@@ -298,7 +298,7 @@ theorem compromised_after_sendProtocolRun_preservesReachability
   . assumption
   . constructor
     . grind[Communication.Confidential.participantCompromised_le]
-    . refine ⟨msg'.payload, ?_⟩
+    . refine ⟨msg', ?_⟩
       grind[Communication.Confidential.confidentialMessageSentAt_le]
   intro msg_bytes tr post tr_inv le
 

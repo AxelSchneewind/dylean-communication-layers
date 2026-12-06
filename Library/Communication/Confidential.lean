@@ -635,10 +635,23 @@ variable
 
 public
 theorem sendConfidential.preservesReachability
+  [BaseAttackerKnowledge] [AttackerKnowledge]
   (config : ReachabilityConfig)
   (sender receiver : Participant) (bytes : Bytes)
-  : (sendConfidential sender receiver bytes).PreservesReachability config (fun _x => True) (fun i tr => confidentialMessageSentAt tr sender receiver bytes i) := by
+  : (sendConfidential sender receiver bytes).PreservesReachability config (fun _ => True) (fun i tr => confidentialMessageSentAt tr sender receiver bytes i) := by
   dsimp only [sendConfidential, Traceful.PreservesReachability]
+  intro tr h_reach h_pre
+  apply appendEntry.preservesReachability
+  . assumption
+  . trivial
+
+public
+theorem sendConfidentialAttacker.preservesReachability
+  [BaseAttackerKnowledge] [AttackerKnowledge]
+  (config : ReachabilityConfig)
+  (sender receiver : Participant) (bytes : Bytes)
+  : (sendConfidentialAttacker sender receiver bytes).PreservesReachability config (fun tr => bytes.AttackerKnows tr) (fun i tr => confidentialMessageSentAt tr sender receiver bytes i) := by
+  dsimp only [sendConfidentialAttacker, Traceful.PreservesReachability]
   intro tr h_reach h_pre
   apply appendEntry.preservesReachability
   . assumption
