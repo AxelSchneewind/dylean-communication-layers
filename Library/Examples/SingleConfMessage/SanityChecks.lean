@@ -99,6 +99,7 @@ theorem honestProtocolRun_properties:
         rw[not_or]
         refine ⟨?_,?_⟩
         . simp[Communication.Confidential.participantCompromised, Communication.Confidential.participantCompromisedAt]
+          -- QUESTION: restrict x to 0..5 using trace length. Then native decide on each
           sorry
         rw[not_or];
         repeat rw[not_exists];
@@ -167,11 +168,14 @@ theorem compromisedProtocolRun_preservesReachability
 
   -- receiveConfidential
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base Communication.Confidential.receiveConfidential.reachability _ (alice, bob, j)
-  -- . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
+  . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
   . assumption
-  . grind
+  . constructor
+    . grind[Communication.Confidential.participantCompromised_le]
+    . refine ⟨msg'.payload, ?_⟩
+      grind[Communication.Confidential.confidentialMessageSentAt_le]
   intro msg_bytes tr post tr_inv le
+  have : msg'.payload = msg_bytes := by grind[Communication.Confidential.confidentialMessageSentAt]
 
   -- receive_message
   apply Traceful.PreservesReachabilityFrom_bind
@@ -261,7 +265,7 @@ def compromised_after_send_trace := (compromised_after_sendProtocolRun.run Trace
 #guard (compromised_after_sendProtocolRun.run Trace.empty).fst.isSome
 
 theorem compromised_after_sendProtocolRun_preservesReachability
-  : compromised_after_sendProtocolRun.PreservesReachability reachability (fun _ => True) (fun m tr => True)
+  : compromised_after_sendProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
 := by
   unfold compromised_after_sendProtocolRun
   intro tr tr_inv _
@@ -290,10 +294,12 @@ theorem compromised_after_sendProtocolRun_preservesReachability
 
   -- receiveConfidential
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base Communication.Confidential.receiveConfidential.reachability _ (alice, bob, j)
-  -- . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
+  . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
   . assumption
-  . grind
+  . constructor
+    . grind[Communication.Confidential.participantCompromised_le]
+    . refine ⟨msg'.payload, ?_⟩
+      grind[Communication.Confidential.confidentialMessageSentAt_le]
   intro msg_bytes tr post tr_inv le
 
   -- receive_message

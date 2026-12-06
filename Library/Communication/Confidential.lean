@@ -650,7 +650,7 @@ theorem receiveConfidential.preservesReachability
   (config : ReachabilityConfig)
   (sender receiver : Participant) (handle : Nat)
   : (receiveConfidential sender receiver handle).PreservesReachability config
-      (fun tr => (∃ bytes, confidentialMessageSentAt tr sender receiver bytes handle) ∧ participantCompromised tr receiver)
+      (fun tr => participantCompromised tr receiver ∧ (∃ bytes, confidentialMessageSentAt tr sender receiver bytes handle))
       (fun bytes tr => confidentialMessageSentAt tr sender receiver bytes handle) := by
   dsimp only [receiveConfidential, Traceful.PreservesReachability]
   dsimp only[confidentialMessageSentAt]
