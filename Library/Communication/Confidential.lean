@@ -651,7 +651,6 @@ theorem sendConfidential.preservesReachability
   . assumption
   . trivial
 
--- TODO: how
 public
 theorem receiveConfidential.preservesReachability
   [ExecTraceTypes.Has Compromise.ExecEntryT]
@@ -672,16 +671,15 @@ theorem receiveConfidential.preservesReachability
 
   -- preserve reachability from guard
   apply Traceful.PreservesReachabilityFrom_bind
-  . simp[guard]
-    . sorry
+  . apply guard_preservesReachability
   . assumption
-  . sorry
-  intro entry tr h_post h_reach h_le
+  . grind
+  intro _ tr h_post h_reach h_le
 
   apply Traceful.PreservesReachabilityFrom_pure
   . assumption
-  . assumption
-  sorry
+  . grind[Trace.at?_le]
+  done
 
 end
 
@@ -707,7 +705,7 @@ abbrev sendConfidentialAttacker.reachability: ReachabilityConfig where
 
 abbrev receiveConfidential.reachability: ReachabilityConfig where
   Input := Participant × Participant × Nat
-  PreCond input tr := participantCompromised tr input.snd.fst
+  PreCond input tr := participantCompromised tr input.snd.fst ∧ ∃ b, confidentialMessageSentAt tr input.fst input.snd.fst b input.snd.snd
   step input := ⟨ _, receiveConfidential input.fst input.snd.fst input.snd.snd ⟩
 
 abbrev compromiseParticipant.reachability: ReachabilityConfig := .make compromiseParticipant
