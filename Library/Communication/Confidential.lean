@@ -305,15 +305,26 @@ theorem confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     simp[confidentialMessageSentAt] at sent
     simp[participantCompromisedAt] at comp
     have : send_time ≠ comp_time := by
+      -- TODO:
       -- different types of entries => indices differ
-      sorry
+      -- requires that there is no way to project ExecTrace.Entry to both ExecEntryT and Compromise.ExecEntryT
+      simp[Trace.at?_eq_some] at sent
+      let ⟨h_i_sent, sent⟩ := sent
+      simp[Trace.at?_eq_some] at comp
+      let ⟨h_i_comp, comp⟩ := comp
+      have : (tr.at? send_time : Option ExecEntryT).isSome := by
+        sorry
+      have : (tr.at? comp_time : Option ExecEntryT).isNone := by
+        simp[Trace.at?, h_i_comp, Option.isNone]
+        rw[comp]
+        sorry
+      grind
+
     apply Bytes.AttackerKnows.prove_from_base
     by_cases (send_time < comp_time)
     . -- message before compromise
-      -- TODO: how to add attacker knowledge
       apply Trace.prove_BaseAttackerKnows Compromise.baseAttackerKnowledge tr
-      . -- simp[Trace.EventLoggedAt] at comp
-        exact comp
+      . exact comp
       . simp[Compromise.baseAttackerKnowledge, confidentialMessageSentAt]
         refine ⟨sender, send_time, ?_⟩
         have : tr.prefix send_time ≤ tr.prefix comp_time := by grind
