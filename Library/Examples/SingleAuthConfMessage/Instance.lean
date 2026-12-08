@@ -3,6 +3,8 @@ module
 public import Library.Examples.SingleAuthConfMessage.Specification
 public import Library.Examples.SingleAuthConfMessage.Proof
 
+public import Library.Communication.AuthenticatedConfidential
+
 namespace DY.Example.SingleAuthConfMessage
 
 -- Future work: the following section could avoid a lot of repetition
@@ -47,8 +49,8 @@ instance /-[Repr Communication.ExecEntryT]-/ : Repr ExecTrace.Entry where
     -- how to used the (Repr ExecEntryT)-Instance from communication here?
     | ⟨ 1, e ⟩ => "communication (" ++ e.sender ++ " → " ++ e.receiver ++ "): " ++ (repr e.payload)
     | ⟨ 2, c ⟩ => match c with
-        | ⟨ 0, {ev} ⟩ => repr ev
-        | ⟨ 1, {ev} ⟩ => repr ev
+        | Communication.AuthenticatedConfidential.Compromise.Event.Authentication part => part
+        | Communication.AuthenticatedConfidential.Compromise.Event.Confidentiality part => part
     | ⟨ 3, r ⟩ => "random: " ++ (repr r.length) ++ "B sampled"
     | ⟨ 4, {ev} ⟩ => "send event " ++ ev.sender ++ ": " ++ (repr ev.msg.payload)
     | ⟨ 5, {ev} ⟩ => "recv event " ++ ev.receiver ++ ": " ++ (repr ev.msg.payload)
