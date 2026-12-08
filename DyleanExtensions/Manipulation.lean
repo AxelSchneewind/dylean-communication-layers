@@ -29,47 +29,28 @@ abbrev appendEntry.reachability
 
 public
 theorem appendEntry.preservesReachability
-  {ExecEntryT : Type}
   [ExecTraceTypes]
+  {ExecEntryT : Type}
   [ExecTraceTypes.Has ExecEntryT]
   (config : ReachabilityConfig)
+  [has_inst: ReachabilityConfig.Has (appendEntry.reachability (ExecEntryT:=ExecEntryT)) config]
   (entry : ExecEntryT)
-  : (appendEntry entry).PreservesReachability config (fun _x => True) (fun out tr => tr.at? out = some entry) := by
-    simp only [appendEntry, Traceful.PreservesReachability, Traceful.PreservesReachabilityFrom, Traceful.run_mk]
+  : (appendEntry entry).PreservesReachability config (fun _x => True)
+    (fun out tr => tr.at? out = some entry ) := by
+    dsimp only [Traceful.PreservesReachability, Traceful.PreservesReachabilityFrom, Traceful.run_mk]
     intro tr h_reach _
     constructor
-    . -- QUESTION: how to prove that? See Reachable definition
+    . simp[appendEntry, Traceful.mk, Traceful.run]
+      -- TODO:
+      -- exact .Step (has_inst.inj entry) (by sorry) h_reach
       sorry
-    . grind[Trace.at?_append]
-
-
--- public
--- theorem appendEntry.preservesReachability
---   {ExecEntryT : Type}
---   [ExecTraceTypes]
---   [ExecTraceTypes.Has ExecEntryT]
---   [TraceEntryHas ExecEntryT ExecTrace.Entry]
---   (config : ReachabilityConfig)
---   [ReachabilityConfig.Has (appendEntry.reachability (ExecEntryT:=ExecEntryT)) config ]
---   (input : (appendEntry.reachability (ExecEntryT:=ExecEntryT)).Input)
---   : (((appendEntry.reachability (ExecEntryT:=ExecEntryT))).step input).snd.PreservesReachability config (fun _x => True) (fun out tr => (tr.at? out).isEqSome entry)
---   := by
---     let appendEntry.reachability := (appendEntry.reachability (ExecEntryT:=ExecEntryT))
---     dsimp only [Traceful.PreservesReachability, Traceful.PreservesReachabilityFrom]
---     intro tr h_reach h_pre
---     apply And.intro
---     · unfold appendEntry
---       simp[Traceful.run_mk]
---       -- rewrite [ReachabilityConfig.Has.pf_step appendEntry.reachability config]
---       -- apply Trace.Reachable.Step (ReachabilityConfig.Has.inj input) <;>
---       -- grind [ReachabilityConfig.Has.pf_pre]
---       sorry
---     · unfold appendEntry
---       simp[Traceful.run_mk]
-
-
-
-
+    . cases x: ((appendEntry entry).run tr).fst
+      . trivial
+      . simp[appendEntry, Traceful.mk, Traceful.run] at x
+        simp[appendEntry]
+        rename_i val
+        simp[Traceful.mk, Traceful.run]
+        grind[Trace.at?_append]
 
 -- there is a getEntry.proof already, so we have to define a new getEntry function
 public
