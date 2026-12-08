@@ -330,7 +330,6 @@ theorem confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
         have : tr.prefix send_time ≤ tr.prefix comp_time := by grind
         have : send_time ≤ (tr.prefix comp_time).length := by grind
         grind[Trace.at?_le']
-        -- simp[Trace.at?_le', ExecEntryT] at h
     . -- compromise before message
       apply Trace.prove_BaseAttackerKnows baseAttackerKnowledge tr
       . exact sent
@@ -432,6 +431,7 @@ where
       subst tr
       grind[CommunicationCompromiseEvent]
 
+    -- QUESTION: can only prove this (hopefully)
     have : b.Publishable trp := by
       unfold Bytes.Publishable
       constructor
@@ -449,9 +449,6 @@ where
     sorry
 
 end AttackerKnows
-
-
-
 
 
 @[instance]
@@ -473,13 +470,23 @@ theorem compromiseParticipant.proof
 
   -- TODO: make reusable?
   have h_at?_x : tr.at? x = some entry := by assumption
-  have h_erase_at?_x : tr.erase.at? x = some entry := by
+  have : tr.erase.at? x = some entry := by
     simp[Trace.at?_eq_some] at h_at?_x
     simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
     grind
   grind
 
 
+
+
+theorem entry_at_implies_erase_entry_at
+  [ExecTraceTypes] [ProofTraceTypes] [ExecTraceTypes.Has ProofEntryT] [ProofTraceTypes.Has ProofEntryT]
+  (tr : ProofTrace) (x:Nat) (entry: ProofEntryT)
+  (h_at?_x : tr.at? x = some entry)
+  : tr.erase.at? x = some entry := by
+    simp[Trace.at?_eq_some] at h_at?_x
+    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+    grind
 
 variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
@@ -490,6 +497,7 @@ variable
   [ProofTraceTypes.Has ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
 
+-- QUESTION: warning seems to be false positive, step fails if BytesInvariantsProofs missing
 @[instance]
 public
 theorem sendConfidential.proof
@@ -513,12 +521,7 @@ theorem sendConfidential.proof
     grind
   unfold confidentialMessageSentAt
   have h_at?_x : tr.at? x = some entry := by assumption
-  -- TODO: make this a reusable theorem? (also needed for receiveConfidential)
-  have h_erase_at?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some] at h_at?_x
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
-    grind
-  grind
+  grind[entry_at_implies_erase_entry_at]
 
 @[instance]
 public
@@ -572,6 +575,8 @@ theorem receiveConfidential.proof
 
 
 
+-- cannot omit as step would fail
+-- omit [BytesInvariantsProofs]
 
 @[instance]
 public
@@ -593,12 +598,7 @@ theorem sendConfidentialAttacker.proof
     grind
   unfold confidentialMessageSentAt
   have h_at?_x : tr.at? x = some entry := by assumption
-  -- TODO: make this a reusable theorem? (also needed for receiveConfidential)
-  have h_erase_at?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some] at h_at?_x
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
-    grind
-  grind
+  grind[entry_at_implies_erase_entry_at]
 
 end Proof
 
