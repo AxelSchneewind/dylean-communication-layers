@@ -38,7 +38,6 @@ theorem Traceful.PreservesReachabilityFrom_failure
   (tr: ExecTrace)
   (post: Unit → ExecTrace → Prop)
   : tr.Reachable config →
-    post () tr →
     (failure: Traceful Unit).PreservesReachabilityFrom config post tr
 := by
   simp only [Traceful.PreservesReachabilityFrom, Traceful.run_failure]
@@ -49,36 +48,32 @@ theorem Traceful.PreservesReachabilityFrom_guard
   (config: ReachabilityConfig)
   (prop : Prop) [Decidable prop]
   (tr: ExecTrace)
-  (post: Unit → ExecTrace → Prop)
+  -- (post: Unit → ExecTrace → Prop)
   : tr.Reachable config →
-    post () tr →
-    (guard prop: Traceful Unit).PreservesReachabilityFrom config post tr
+    (guard prop: Traceful Unit).PreservesReachabilityFrom config (fun _ _ => prop) tr
 := by
   by_cases p: prop
   . simp[p, guard]
+    intro r
     apply Traceful.PreservesReachabilityFrom_pure
+    . assumption
+    . trivial
   . simp[p,guard]
+    intro a
     apply Traceful.PreservesReachabilityFrom_failure
+    . assumption
   done
 
 
--- what to define here?
 public
 theorem guard_preservesReachability
   (config: ReachabilityConfig)
   (prop : Prop) [Decidable prop]
-  : (guard prop : Traceful Unit).PreservesReachability config (fun _ => prop) (fun _ _tr => True)
+  : (guard prop : Traceful Unit).PreservesReachability config (fun _ => True) (fun _ _tr => prop)
 := by
   intro tr h_reach h_pre
-  by_cases p:prop
-  . simp[p, guard]
-    apply Traceful.PreservesReachabilityFrom_pure
-    . assumption
-    . trivial
-  . simp[p,guard]
-    apply Traceful.PreservesReachabilityFrom_failure
-    . assumption
-    . trivial
+  apply Traceful.PreservesReachabilityFrom_guard
+  assumption
   done
 
 
