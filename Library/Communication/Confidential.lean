@@ -307,6 +307,18 @@ theorem confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     have : send_time ≠ comp_time := by
       -- QUESTION:
       -- different types of entries => indices differ
+      intro
+      have cle: comp_time < tr.length := by grind
+      have sle: send_time < tr.length := by grind
+      have : tr.at comp_time (by grind) = tr.at send_time (by grind) := by grind
+      have : (tr.at? comp_time : Option Compromise.CommunicationCompromiseEvent) = tr.at? send_time := by grind
+      unfold Trace.at? at *
+      simp[cle] at comp this
+      simp[sle] at sent this
+      rw[comp] at this
+      simp_all
+
+
       -- requires that there is no way to project ExecTrace.Entry to both ExecEntryT and Compromise.ExecEntryT
       simp[Trace.at?_eq_some] at sent
       let ⟨h_i_sent, sent⟩ := sent
