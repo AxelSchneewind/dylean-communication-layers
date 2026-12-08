@@ -24,7 +24,7 @@ theorem message_authentication_and_confidentiality
     tr.Reachable reachability →
     (
         tr.EventLoggedAt ({sender, receiver, msg} : single_message_receive_event) receive_time →
-        ¬ (tr.prefix receive_time).EventLogged ({sender, receiver, msg} : single_message_send_event) →
+        (tr.prefix receive_time).EventLogged ({sender, receiver, msg} : single_message_send_event) ∨
         Communication.AuthenticatedConfidential.participantAuthenticationCompromised tr sender
     ) ∧ (
         tr.EventLoggedAt ({sender, receiver, msg} : single_message_send_event) send_time →
@@ -42,19 +42,19 @@ theorem message_authentication_and_confidentiality
       . -- authentication
         intro h_recv_event
         have event_invariant := Trace.EventLoggedAt_imp_EventInv _ receive_time _ h_trinv h_recv_event
-        simp [ProtocolEvent.EventInv.invariant, Trace.EventLogged] at event_invariant
-        intro no_send_event
-        obtain ⟨ e1, log_or_comp ⟩ := event_invariant
-        simp[Trace.EventLogged] at no_send_event
-        simp[no_send_event] at log_or_comp
-        apply Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le (tr.erase.prefix receive_time)
-        . grind
-        . grind
+        simp [ProtocolEvent.EventInv.invariant] at event_invariant
+        obtain ⟨ e1, log | comp ⟩ := event_invariant
+        . left
+          assumption
+        . right
+          apply Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le (tr.erase.prefix receive_time)
+          . grind
+          . assumption
       . -- confidentiality
         intro h_send_event h_attackerknows
         have send_event_inv := Trace.EventLoggedAt_imp_EventInv _ send_time _ h_trinv h_send_event
         simp [ProtocolEvent.EventInv.invariant] at send_event_inv
-        simp_all[single_message_label]--, single_message_state_label, Communication.Confidential.CommunicationLabel]
+        simp_all[single_message_label]
         obtain ⟨ bytes_inv, send_event_inv ⟩ := send_event_inv
         have : (msg.payload.label (tr.prefix send_time)).isCorrupt tr.erase := by grind
         rw[send_event_inv] at this
