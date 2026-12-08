@@ -23,6 +23,9 @@ public
 inductive Event where
   | Confidentiality (participant: Participant)
   | Authentication (participant: Participant)
+  -- cases for individual messages (see PersistentLocalState)
+  -- compromise events for forward-secrecy/missing forward-secrecy
+
 
 public
 def Event.participant (e : Event) := match e with
@@ -236,9 +239,10 @@ def baseAttackerKnowledge [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEn
 
 public
 def Compromise.baseAttackerKnowledge [ExecTraceTypes] [ExecTraceTypes.Has AuthenticatedConfidential.ExecEntryT] [ExecTraceTypes.Has Compromise.ExecEntryT]: SubBaseAttackerKnowledge ExecEntryT where
-  attackerKnows tr entry msg := match entry with
-    | .Confidentiality participant => ∃ sender, authenticatedConfidentialMessageSent tr sender participant msg
-    | _ => False
+  attackerKnows tr entry msg := -- ∃ sender, authenticatedConfidentialMessageSent tr sender entry.participant msg
+          match entry with
+            | .Confidentiality participant => ∃ sender, authenticatedConfidentialMessageSent tr sender participant msg
+            | _ => False
 
 
 
@@ -468,6 +472,7 @@ where
       let ⟨ sender, i, sent ⟩ := attackerKnows
       constructor
       -- QUESTION: how to get send_entry SubTraceInvariant.invariant and hence bytes invariant?
+      -- Can only get invariant for entry from premises
       . sorry
       . unfold Label.canFlow
         intro tr h_le _
