@@ -35,10 +35,10 @@ def Event.participant (e : Event) := match e with
 public
 instance : Repr Event where
   reprPrec e _ := match e with
-    | Event.Confidentiality participant =>
-      "compromised authentication: " ++ participant
-    | Event.Authentication participant =>
-      "compromised confidentiality: " ++ participant
+        | Event.Confidentiality participant =>
+          "compromised authentication: " ++ participant
+        | Event.Authentication participant =>
+          "compromised confidentiality: " ++ participant
 
 public
 abbrev ExecEntryT := Event
