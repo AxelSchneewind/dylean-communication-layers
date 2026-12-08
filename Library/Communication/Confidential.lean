@@ -410,8 +410,10 @@ where
 
     let send_entry : Confidential.ExecEntryT := {sender, receiver:=entry.participant, payload:=b}
     let send_entry_at : trBefore.at? i = some send_entry := by
-      -- TODO: complete this
-      sorry
+      simp[confidentialMessageSentAt] at sent
+      simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase] at sent
+      simp[Trace.at?_eq_some]
+      grind
 
     let trp := (trBefore.append entry)
     let tr := (trBefore.erase.append entry)
