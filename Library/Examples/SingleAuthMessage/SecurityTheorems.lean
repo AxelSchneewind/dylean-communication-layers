@@ -25,11 +25,6 @@ theorem sender_authentication
       -- requires ReachableImpliesInvariant for Communication
       apply Trace.apply_Reachable_implies_Invariant
       intro tr h_trinv h_recv_event
-      have event_invariant : single_message_receive_event.Invariant.invariant (tr.prefix time) (single_message_receive_event.mk sender receiver msg) := by
-        -- receive event logged
-        have recv_event_inv := Trace.EventLoggedAt_imp_EventInv _ time _ h_trinv h_recv_event
-        simp [ProtocolEvent.EventInv.invariant] at recv_event_inv
-        simp [ProtocolEvent.EventInv.invariant]
-        grind[Communication.Authenticated.participantCompromised_le]
+      have event_invariant := Trace.EventLoggedAt_imp_EventInv _ time _ h_trinv h_recv_event
       simp [ProtocolEvent.EventInv.invariant, Trace.EventLogged] at event_invariant
       grind
