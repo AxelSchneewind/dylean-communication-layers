@@ -240,8 +240,34 @@ def Compromise.baseAttackerKnowledge [ExecTraceTypes] [ExecTraceTypes.Has Authen
     | .Confidentiality participant => ∃ sender, authenticatedConfidentialMessageSent tr sender participant msg
     | _ => False
 
+
+
+
+
+-- QUESTION: show that im(TraceEntryHas.inj (EntryT:=EntryT)) are disjoint for different EntryT
+-- @[grind .]
+public
+theorem TraceEntryHas.inj_injective_types
+  [BytesFunctor]
+  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  : ∀ ⦃ a₁ a₂ ⦄, (TraceEntryHas.inj (EntryT := ExecEntryT) (α := ExecTrace.Entry)) a₁
+                ≠ (TraceEntryHas.inj (EntryT := Compromise.ExecEntryT) (α := ExecTrace.Entry)) a₂
+:= by
+  intro x1 x2
+  have := TraceEntryHas.inj_proj_eq (EntryT := ExecEntryT) (α := ExecTrace.Entry) (TraceEntryHas.inj x1) x1
+  have := TraceEntryHas.inj_proj_eq (EntryT := Compromise.ExecEntryT) (α := ExecTrace.Entry) (TraceEntryHas.inj x2) x2
+  unfold TraceEntryHas.inj
+  -- Here, we dont know that TraceEntryHas was defined through the combine macro.
+  sorry
+
+
+
+
 section
-variable
+
+@[grind .]
+public
+theorem authenticatedConfidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     [BytesFunctor]
     [ExecTraceTypes]
     [ExecTraceTypes.Has ExecEntryT]
@@ -249,10 +275,6 @@ variable
     [BaseAttackerKnowledge] [AttackerKnowledge]
     [BaseAttackerKnowledge.Has baseAttackerKnowledge]
     [BaseAttackerKnowledge.Has Compromise.baseAttackerKnowledge]
-
-@[grind .]
-public
-theorem authenticatedConfidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (send_time comp_time : Nat)
   : participantConfidentialityCompromisedAt tr receiver comp_time
     → authenticatedConfidentialMessageSentAt tr sender receiver bytes send_time
@@ -263,13 +285,23 @@ theorem authenticatedConfidentialMessageSentAt_participantCompromisedAt_implies_
     simp[participantConfidentialityCompromisedAt] at comp
     have : send_time ≠ comp_time := by
       -- different types of entries => indices differ
-      sorry
+      simp[Trace.at?, TraceEntryHas.inj_proj_eq] at comp sent
+      obtain ⟨hc, comp⟩ := comp
+      obtain ⟨hs, sent⟩ := sent
+      have : tr.at comp_time hc ≠ tr.at send_time hs := by
+        rw[sent, comp]
+        -- QUESTION: show that im(TraceEntryHas.inj (EntryT:=EntryT)) are disjoint for different EntryT
+        grind[TraceEntryHas.inj_injective_types]
+      grind
     apply Bytes.AttackerKnows.prove_from_base
+    by_cases (send_time = comp_time)
+    . /- cannot use prove_BaseAttackerKnows because it would require one of the entry
+         types on (tr.prefix ..._time). This case cannot even happen -/
+      contradiction
     by_cases (send_time < comp_time)
     . -- message before compromise
       apply Trace.prove_BaseAttackerKnows Compromise.baseAttackerKnowledge tr
-      . -- simp[Trace.EventLoggedAt] at comp
-        exact comp
+      . exact comp
       . simp[Compromise.baseAttackerKnowledge, authenticatedConfidentialMessageSentAt]
         refine ⟨sender, send_time, ?_⟩
         have : tr.prefix send_time ≤ tr.prefix comp_time := by grind
@@ -286,6 +318,11 @@ theorem authenticatedConfidentialMessageSentAt_participantCompromisedAt_implies_
 @[grind .]
 public
 theorem authenticatedConfidentialMessageSent_participantCompromised_implies_attackerKnows
+    [BytesFunctor]
+    [ExecTraceTypes.Has ExecEntryT]
+    [BaseAttackerKnowledge] [AttackerKnowledge]
+    [BaseAttackerKnowledge.Has baseAttackerKnowledge]
+    [BaseAttackerKnowledge.Has Compromise.baseAttackerKnowledge]
     (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
   : participantConfidentialityCompromised tr receiver
     → authenticatedConfidentialMessageSent tr sender receiver bytes
