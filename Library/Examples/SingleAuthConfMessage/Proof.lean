@@ -333,6 +333,36 @@ theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
       grind
     trivial
 
+theorem receiveAuthenticatedPost_implies_receive_event_invariant
+  [TraceInvariant]
+  [TraceInvariant.Has Communication.AuthenticatedConfidential.Compromise.ProofEntryT]
+  [TraceInvariant.Has Communication.AuthenticatedConfidential.ProofEntryT]
+  (tr : ProofTrace) (msg: Bytes)
+  : tr.Invariant
+    → msg.Invariant tr
+    → (¬ msg.Publishable tr
+        → ¬ Communication.AuthenticatedConfidential.participantConfidentialityCompromised tr.erase receiver
+        → ¬ Communication.AuthenticatedConfidential.participantAuthenticationCompromised tr.erase sender
+        → Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential tr sender receiver msg
+      )
+    → (¬ Communication.AuthenticatedConfidential.participantAuthenticationCompromised tr.erase sender
+        → Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt tr.erase sender receiver msg handle
+      )
+    → single_message_receive_event.Invariant.invariant tr {sender, receiver, msg:={payload:=msg}}
+    := by
+        intro h bytes_inv conf auth
+        simp[ProtocolEvent.EventInv.invariant]
+        -- simp at conf
+        by_cases pub : msg.Publishable tr
+        . left; trivial
+        . let conf := conf pub
+          simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential] at conf
+          right;
+          constructor
+          . grind
+            -- cannot be proven? Adjust event invariant?
+          . sorry
+
 @[instance]
 theorem receive_message.proof
   (sender receiver : Participant) (msg_id: Nat)
@@ -354,17 +384,7 @@ theorem receive_message.proof
       -- ProtocolEvent.logEvent
       hoist; step_intro
       step with ⟨ ⟩ by
-        simp[ProtocolEvent.EventInv.invariant]
-        simp at conf
-        by_cases pub : msg_bytes.Publishable tr
-        . left; trivial
-        . let conf := conf pub
-          simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential] at conf
-          right;
-          constructor
-          . grind
-            -- cannot be proven? Adjust event invariant?
-          . sorry
+
       -- PersistentLocalState.storeLocalState
       hoist; step_intro
       have : single_message_receive_state.Invariant.invariant receiver state tr := by

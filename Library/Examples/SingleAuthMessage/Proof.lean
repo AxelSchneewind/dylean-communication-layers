@@ -176,6 +176,27 @@ theorem prepare_message.proof (sender receiver : Participant)
         grind
       trivial
 
+-- lemma
+theorem single_message_state_invariant_implies_sendAuthenticated_precondition
+  [TraceInvariant] [TraceInvariant.Has Communication.Authenticated.Compromise.ProofEntryT] [TraceInvariant.Has Communication.Authenticated.ProofEntryT]
+  (tr : ProofTrace) (st: single_message_state) (receiver : Participant)
+  : tr.Invariant
+    → single_message_state.Invariant.invariant st.sender st tr
+    → Communication.Authenticated.sendAuthenticated.pre st.sender receiver st.msg.payload tr
+    := by
+        intro h st_inv
+        simp[PersistentLocalState.LocalStateInv.invariant] at st_inv
+        have : Trace.EventLogged ({sender:=st.sender, msg:=st.msg} : single_message_send_event) tr.erase
+               ∨ Communication.Authenticated.participantCompromised tr.erase st.sender := by
+          grind
+        have hl_inv : Communication.Authenticated.CommunicationInvariants.authenticated tr st.sender receiver st.msg.payload := by
+          simp[Communication.Authenticated.CommunicationInvariants.authenticated]
+          exact this
+        simp [Communication.Authenticated.CommunicationInvariants.authenticated] at hl_inv
+        constructor
+        . grind
+        . exact hl_inv
+
 @[instance]
 theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
   : HoareTriple
@@ -189,30 +210,43 @@ theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
     step
     -- guard
     step with ⟨ ⟩
-    -- CommunicationsendAuthenticated
+    -- Communication.sendAuthenticated
     hoist; step_intro
-    have : msg.Publishable tr ∧ Communication.Authenticated.CommunicationInvariants.authenticated tr sender receiver msg := by
-      have st_inv : single_message_state.Invariant.invariant sender st tr := by assumption
-      simp[PersistentLocalState.LocalStateInv.invariant] at st_inv
-      have : Trace.EventLogged ({sender:=st.sender, msg:=st.msg} : single_message_send_event) tr.erase
-             ∨ Communication.Authenticated.participantCompromised tr.erase st.sender := by
-        grind
-      have hl_inv : Communication.Authenticated.CommunicationInvariants.authenticated tr sender receiver st.msg.payload := by
-        simp[Communication.Authenticated.CommunicationInvariants.authenticated]
-        subst sender
-        exact this
-      simp [Communication.Authenticated.CommunicationInvariants.authenticated] at hl_inv
-      constructor
-      . grind
-      . exact hl_inv
-    step with ⟨ ⟩ by grind
+    step with ⟨ ⟩ by
+      subst msg sender
+      apply single_message_state_invariant_implies_sendAuthenticated_precondition
+      . assumption
+      . assumption
     trivial
+
+-- lemma
+theorem receiveAuthenticatedPost_implies_receive_event_invariant
+  [TraceInvariant]
+  [TraceInvariant.Has Communication.Authenticated.Compromise.ProofEntryT]
+  [TraceInvariant.Has Communication.Authenticated.ProofEntryT]
+  (tr : ProofTrace) (sender receiver : Participant) (msg: Bytes) (handle: Nat)
+  : tr.Invariant
+    → Communication.Authenticated.receiveAuthenticated.post sender handle msg tr
+    → ProtocolEvent.EventInv.invariant tr ({sender, receiver, msg:={payload:=msg}}: single_message_receive_event)
+    := by
+        intro h receiveAuthenticatedPost
+        simp [ProtocolEvent.EventInv.invariant]
+        simp[Communication.Authenticated.receiveAuthenticated.post] at receiveAuthenticatedPost
+        constructor
+        . grind
+        unfold Trace.EventLogged
+        obtain ⟨ pub, ⟨ receiver', sent ⟩ | comp ⟩ := receiveAuthenticatedPost
+        . have auth_sent_imp_send_event := Communication.Authenticated.authenticatedMessageSentAt_imp_CommunicationInvariants sender receiver' msg handle tr h
+          let inv := auth_sent_imp_send_event (by grind)
+          simp[Communication.Authenticated.CommunicationInvariants.authenticated] at inv
+          grind[Trace.EventLogged_le, Communication.Authenticated.participantCompromised_le]
+        . grind
 
 @[instance]
 theorem receive_message.proof
-  (sender receiver : Participant) (msg_id: Nat)
+  (sender receiver : Participant) (handle: Nat)
   : HoareTriple
-    (receive_message sender receiver msg_id)
+    (receive_message sender receiver handle)
     (fun _ => True)
     (fun _h _tr => True)
   := by
@@ -220,23 +254,13 @@ theorem receive_message.proof
       unfold receive_message
       -- CommunicationreceiveAuthenticated
       step with ⟨ ⟩
-      -- TODO: use other tactic to get postcondition
-      rename_i receiveAuthenticatedPost
       step_intro
       -- ProtocolEvent.logEvent
       hoist; step_intro
       step with ⟨ ⟩ by
-        subst msg
-        simp [ProtocolEvent.EventInv.invariant]
-        constructor
-        . grind
-        unfold Trace.EventLogged
-        obtain ⟨ receiver', sent ⟩ | comp := receiveAuthenticatedPost
-        . have auth_sent_imp_send_event := Communication.Authenticated.authenticatedMessageSentAt_imp_CommunicationInvariants sender receiver' msg_bytes msg_id tr h
-          let inv := auth_sent_imp_send_event (by grind)
-          simp[Communication.Authenticated.CommunicationInvariants.authenticated] at inv
-          grind[Trace.EventLogged_le, Communication.Authenticated.participantCompromised_le]
-        . grind
+        apply receiveAuthenticatedPost_implies_receive_event_invariant
+        . assumption
+        . assumption
       -- PersistentLocalState.storeLocalState
       hoist; step_intro
       have : single_message_state.Invariant.invariant receiver state tr := by

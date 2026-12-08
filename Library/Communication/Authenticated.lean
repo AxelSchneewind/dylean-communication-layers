@@ -392,6 +392,10 @@ theorem sendAuthenticatedAttacker.proof
     grind
   grind
 
+public
+abbrev sendAuthenticated.pre (sender receiver : Participant) (msg: Bytes) (tr : ProofTrace) [BytesInvariantsProofs] : Prop :=
+  msg.Publishable tr ∧ CommunicationInvariants.authenticated tr sender receiver msg
+
 @[instance]
 public
 theorem sendAuthenticated.proof
@@ -400,9 +404,7 @@ theorem sendAuthenticated.proof
   (msg: Bytes)
   : HoareTriple
     (sendAuthenticated sender receiver msg)
-    (fun tr => msg.Publishable tr
-      -- has to be ensured by higher layer
-      ∧ CommunicationInvariants.authenticated tr sender receiver msg)
+    (fun tr => sendAuthenticated.pre sender receiver msg tr)
     (fun i tr => authenticatedMessageSentAt tr.erase sender receiver msg i)
 := by
   apply HoareTriple.mk
@@ -422,6 +424,29 @@ theorem sendAuthenticated.proof
     grind
   grind
 
+public
+abbrev receiveAuthenticated.post (sender : Participant) (handle: Nat) (msg: Bytes) (tr : ProofTrace) : Prop :=
+    msg.Publishable tr ∧ ((∃ receiver', authenticatedMessageSentAt tr.erase sender receiver' msg handle) ∨ participantCompromised tr.erase sender)
+
+public
+theorem receiveAuthenticated.post_le (sender : Participant) (handle: Nat) (msg: Bytes) (tr1 tr2 : ProofTrace)
+  [BytesInvariantsProofs]
+  : tr1 ≤ tr2
+    → receiveAuthenticated.post sender handle msg tr1 → receiveAuthenticated.post sender handle msg tr2
+  := by
+    unfold receiveAuthenticated.post
+    intro h_le pred
+    obtain ⟨pub, ⟨ receiver', sent ⟩  | comp ⟩ := pred
+    constructor
+    . grind[Bytes.Publishable_later_fast]
+    . left; refine⟨receiver', ?_⟩; grind[Bytes.Publishable_later_fast, authenticatedMessageSentAt_le]
+    constructor
+    . grind[Bytes.Publishable_later_fast]
+    . right; grind[participantCompromised_le]
+
+grind_pattern [grind_later] receiveAuthenticated.post_le =>
+tr1 ≤ tr2, receiveAuthenticated.post_le sender handle msg tr1
+
 @[instance]
 public
 theorem receiveAuthenticated.proof
@@ -431,10 +456,7 @@ theorem receiveAuthenticated.proof
   : HoareTriple
     (receiveAuthenticated sender handle)
     (fun _ => True)
-    (fun msg tr =>
-      msg.Publishable tr ∧
-      ((∃ receiver', authenticatedMessageSentAt tr.erase sender receiver' msg handle) ∨ participantCompromised tr.erase sender)
-    )
+    (fun msg tr => receiveAuthenticated.post sender handle msg tr)
 := by
   apply HoareTriple.mk
   unfold receiveAuthenticated
