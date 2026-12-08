@@ -161,6 +161,7 @@ instance single_message_send_state.Invariant : PersistentLocalState.Compromisabl
     invariant me st tr := let msg := st.msg; let receiver := st.receiver
         IsWellFormed (Bytes.KnowableBy (single_message_label me receiver msg)) st tr ∧
         (single_message_label me receiver msg) = (msg.payload.label tr)
+        ∧ tr.erase.EventLogged ({sender:=me, receiver, msg} : single_message_send_event)
     invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le]
     invariant_implies_KnowableBy me st tr := by
       intro inv
@@ -197,11 +198,17 @@ instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_me
   invariant tr ev := ev.msg.payload.Invariant tr ∧
     (ev.msg.payload.label tr) = (single_message_label ev.sender ev.receiver ev.msg)
 
--- we don't know where the message came from
 instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event) where
-  invariant tr ev :=
-      ev.msg.payload.Publishable tr ∨
-      ev.msg.payload.KnowableBy (single_message_receive_state_label ev.receiver ev.msg) tr
+  invariant tr ev := (
+      -- confidentiality
+        ev.msg.payload.Publishable tr -- if authentication was compromised we might have gotten a publishable message
+        ∨ ev.msg.payload.KnowableBy (single_message_receive_state_label ev.receiver ev.msg) tr
+      ) ∧ (
+      -- authentication
+        tr.erase.EventLogged ({ sender:=ev.sender, receiver:=ev.receiver, msg:=ev.msg } : single_message_send_event )
+        ∨ Communication.AuthenticatedConfidential.participantAuthenticationCompromised tr.erase ev.sender
+      )
+
 
 
 -- monotonicity
