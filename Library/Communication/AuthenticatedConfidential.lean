@@ -619,9 +619,48 @@ theorem sendAuthenticatedConfidential.proof
     grind
   grind
 
-@[instance]
 public
-theorem receiveAuthenticatedConfidential.proof
+abbrev receiveAuthenticatedConfidential.post
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants] [BytesInvariantsProofs]
+  [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  (sender receiver : Participant)
+  (handle: Nat)
+  (msg : Bytes) (tr:ProofTrace)
+  := (msg.Invariant tr ∧
+      (¬ msg.Publishable tr
+        → ¬ participantConfidentialityCompromised tr.erase receiver
+        → ¬ participantAuthenticationCompromised tr.erase sender
+        → CommunicationInvariants.authenticatedConfidential tr sender receiver msg
+      ) ∧
+      (¬ participantAuthenticationCompromised tr.erase sender
+        → authenticatedConfidentialMessageSentAt tr.erase sender receiver msg handle
+      ))
+
+variable
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants] [BytesInvariantsProofs]
+  [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+
+public
+theorem receiveAuthenticatedConfidential.post_le
+  (sender receiver : Participant) (handle: Nat) (msg : Bytes) (tr1 tr2 : ProofTrace) :
+  tr1 ≤ tr2 →
+  receiveAuthenticatedConfidential.post sender receiver handle msg tr1 →
+  receiveAuthenticatedConfidential.post sender receiver handle msg tr2
+:= by
+  simp[receiveAuthenticatedConfidential.post]
+  intro le first
+  grind[grind_later]
+
+-- grind_pattern[grind_later] receiveAuthenticatedConfidential.post_le =>
+-- tr1 ≤ tr2, receiveAuthenticatedConfidential.post sender receiver handle msg tr1
+
+variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [BytesInvariants] [BytesInvariantsProofs]
   [CommunicationInvariants]
@@ -631,22 +670,17 @@ theorem receiveAuthenticatedConfidential.proof
   [ProofTraceTypes.Has Compromise.ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
   [TraceInvariant.Has Compromise.ProofEntryT]
+
+
+@[instance]
+public
+theorem receiveAuthenticatedConfidential.proof
   (sender receiver : Participant)
   (handle: Nat)
   : HoareTriple
     (receiveAuthenticatedConfidential sender receiver handle)
     (fun _ => True)
-    (fun msg tr =>
-      (msg.Invariant tr ∧
-      (¬ msg.Publishable tr
-        → ¬ participantConfidentialityCompromised tr.erase receiver
-        → ¬ participantAuthenticationCompromised tr.erase sender
-        → CommunicationInvariants.authenticatedConfidential tr sender receiver msg
-      ) ∧
-      (¬ participantAuthenticationCompromised tr.erase sender
-        → authenticatedConfidentialMessageSentAt tr.erase sender receiver msg handle
-      ))
-    )
+    (fun msg tr => receiveAuthenticatedConfidential.post sender receiver handle msg tr)
 := by
   apply HoareTriple.mk
   unfold receiveAuthenticatedConfidential

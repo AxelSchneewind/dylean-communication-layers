@@ -333,7 +333,7 @@ theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
       grind
     trivial
 
-theorem receiveAuthenticatedPost_implies_receive_event_invariant
+theorem receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
   [TraceInvariant]
   [TraceInvariant.Has Communication.AuthenticatedConfidential.Compromise.ProofEntryT]
   [TraceInvariant.Has Communication.AuthenticatedConfidential.ProofEntryT]
@@ -352,16 +352,17 @@ theorem receiveAuthenticatedPost_implies_receive_event_invariant
     := by
         intro h bytes_inv conf auth
         simp[ProtocolEvent.EventInv.invariant]
-        -- simp at conf
-        by_cases pub : msg.Publishable tr
-        . left; trivial
-        . let conf := conf pub
-          simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential] at conf
-          right;
-          constructor
-          . grind
-            -- cannot be proven? Adjust event invariant?
-          . sorry
+        sorry
+        -- -- simp at conf
+        -- by_cases pub : msg.Publishable tr
+        -- . left; trivial
+        -- . let conf := conf pub
+        --   simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential] at conf
+        --   right;
+        --   constructor
+        --   . grind
+        --     -- cannot be proven? Adjust event invariant?
+        --   . sorry
 
 @[instance]
 theorem receive_message.proof
@@ -376,15 +377,20 @@ theorem receive_message.proof
       -- Communication.receiveAuthenticatedConfidential
       step with ⟨ ⟩
       -- TODO: use other tactic to get postcondition
-      rename_i inv conf auth
-      mark_non_monotone auth
-      mark_non_monotone conf
+      rename_i post
+      obtain ⟨ inv, conf, auth ⟩ := post
       mark_non_monotone inv
+      mark_non_monotone conf
+      mark_non_monotone auth
       step_intro
       -- ProtocolEvent.logEvent
       hoist; step_intro
       step with ⟨ ⟩ by
-
+        apply receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
+        . assumption
+        . assumption
+        . assumption
+        . assumption
       -- PersistentLocalState.storeLocalState
       hoist; step_intro
       have : single_message_receive_state.Invariant.invariant receiver state tr := by
