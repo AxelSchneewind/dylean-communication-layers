@@ -20,38 +20,6 @@ public import DY.Trace.Reachability
 
 namespace DY
 
-public
-abbrev appendEntry.reachability
-  [ExecTraceTypes]
-  {ExecEntryT : Type}
-  [ExecTraceTypes.Has ExecEntryT]
-  : ReachabilityConfig := ReachabilityConfig.make (fun (x:ExecEntryT) => appendEntry x)
-
-public
-theorem appendEntry.preservesReachability
-  [ExecTraceTypes]
-  {ExecEntryT : Type}
-  [ExecTraceTypes.Has ExecEntryT]
-  (config : ReachabilityConfig)
-  [has_inst: ReachabilityConfig.Has (appendEntry.reachability (ExecEntryT:=ExecEntryT)) config]
-  (entry : ExecEntryT)
-  : (appendEntry entry).PreservesReachability config (fun _x => True)
-    (fun out tr => tr.at? out = some entry ) := by
-    dsimp only [Traceful.PreservesReachability, Traceful.PreservesReachabilityFrom, Traceful.run_mk]
-    intro tr h_reach _
-    constructor
-    . simp[appendEntry, Traceful.mk, Traceful.run]
-      -- TODO:
-      -- exact .Step (has_inst.inj entry) (by sorry) h_reach
-      sorry
-    . cases x: ((appendEntry entry).run tr).fst
-      . trivial
-      . simp[appendEntry, Traceful.mk, Traceful.run] at x
-        simp[appendEntry]
-        rename_i val
-        simp[Traceful.mk, Traceful.run]
-        grind[Trace.at?_append]
-
 -- there is a getEntry.proof already, so we have to define a new getEntry function
 public
 def getEntryExtended
@@ -107,13 +75,14 @@ theorem getEntryExtended.proof
 public
 theorem getEntryExtended.preservesReachability
   [ExecTraceTypes] {EntryT: Type} [ExecTraceTypes.Has EntryT]
-  [ExecTraceTypes.Has EntryT]
   (config : ReachabilityConfig)
   (handle : Nat)
-  : (getEntryExtended handle).PreservesReachability config (fun _x => True) (fun (entry:EntryT) tr => tr.at? handle = some entry) := by
-  dsimp only [getEntryExtended, Traceful.PreservesReachability]
-  intro tr h_reach h_pre
-  -- apply Traceful.run_mk
-  sorry
+  : (getEntryExtended handle).PreservesReachability config (fun _tr => True) (fun (entry:EntryT) tr => tr.at? handle = some entry) := by
+    intro tr h_reach h_pre
+    constructor
+    . simp
+      exact h_reach
+    . grind[Trace.at?_append]
+    done
 
 end DY
