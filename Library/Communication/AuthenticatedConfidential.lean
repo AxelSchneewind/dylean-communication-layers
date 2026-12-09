@@ -11,6 +11,8 @@ import all DY.Trace.Invariant
 public import DyleanExtensions
 public import DyleanExtensions.Trace.Reachability
 
+import all DY.Trace.Manipulation
+
 namespace DY.Communication.AuthenticatedConfidential
 
 variable [BytesFunctor]
@@ -736,6 +738,37 @@ end Proof
 section Reachability
 
 
+@[expose]
+public section
+
+variable
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants] [BytesInvariantsProofs]
+  [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT] [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has ProofEntryT]  [TraceInvariant.Has Compromise.ProofEntryT]
+  [BaseAttackerKnowledge] [AttackerKnowledge]
+
+
+def sendAuthenticatedConfidentialAttacker.reachability: ReachabilityConfig where
+  Input := Participant × Participant × Bytes
+  -- knowledge of message and compromisation of sender
+  PreCond input tr := input.snd.snd.AttackerKnows tr ∧ participantAuthenticationCompromised tr input.fst
+  step input := ⟨ _, sendAuthenticatedConfidentialAttacker input.fst input.snd.fst input.snd.snd ⟩
+
+def receiveAuthenticatedConfidentialAttacker.reachability: ReachabilityConfig where
+  Input := Participant × Participant × Nat
+  -- compromisation of receiver
+  PreCond input tr := participantConfidentialityCompromised tr input.snd.fst
+  step input := ⟨ _, receiveAuthenticatedConfidential input.fst input.snd.fst input.snd.snd ⟩
+
+def compromiseParticipantAuthentication.reachability: ReachabilityConfig := .make compromiseParticipantAuthentication
+def compromiseParticipantConfidentiality.reachability: ReachabilityConfig := .make compromiseParticipantConfidentiality
+
+end
+
+
 section
 
 variable
@@ -748,26 +781,33 @@ omit [BytesFunctor]
 public
 theorem compromiseParticipantAuthentication.preservesReachability
   (config : ReachabilityConfig)
+  [ReachabilityConfig.Has reachability config]
   (participant : Participant)
   : (compromiseParticipantAuthentication participant).PreservesReachability config (fun _x => True) (fun i tr => participantAuthenticationCompromisedAt tr participant i) := by
-  dsimp only [compromiseParticipantAuthentication, Traceful.PreservesReachability]
+  -- don't want a generic preservesReachability for appendEntry as it would require having appendEntry.reachability in
+  -- in the global transition system. Instead, do the proof manually.
   intro tr h_reach h_pre
-  simp[participantAuthenticationCompromisedAt]
-  apply appendEntry.preservesReachability
-  . assumption
-  . trivial
+  dsimp only[participantAuthenticationCompromisedAt]
+  constructor
+  . have := Traceful.PreservesReachability_base compromiseParticipantAuthentication.reachability config participant tr h_reach (by trivial)
+    exact this.1
+  . simp only [compromiseParticipantAuthentication, appendEntry, Traceful.run_mk]
+    grind[Trace.at?_append]
 
 public
 theorem compromiseParticipantConfidentiality.preservesReachability
   (config : ReachabilityConfig)
+  [ReachabilityConfig.Has reachability config]
   (participant : Participant)
   : (compromiseParticipantConfidentiality participant).PreservesReachability config (fun _x => True) (fun i tr => participantConfidentialityCompromisedAt tr participant i) := by
-  dsimp only [compromiseParticipantConfidentiality, Traceful.PreservesReachability]
   intro tr h_reach h_pre
-  simp[participantConfidentialityCompromisedAt]
-  apply appendEntry.preservesReachability
-  . assumption
-  . trivial
+  dsimp only[participantConfidentialityCompromisedAt]
+  constructor
+  . have := Traceful.PreservesReachability_base compromiseParticipantConfidentiality.reachability config participant tr h_reach (by trivial)
+    exact this.1
+  . simp
+    simp only [compromiseParticipantConfidentiality, appendEntry, Traceful.run_mk]
+    grind[Trace.at?_append]
 
 public
 theorem sendAuthenticatedConfidentialAttacker.preservesReachability
@@ -777,17 +817,19 @@ theorem sendAuthenticatedConfidentialAttacker.preservesReachability
   [BaseAttackerKnowledge.Has baseAttackerKnowledge]
   [BaseAttackerKnowledge.Has Compromise.baseAttackerKnowledge]
   (config : ReachabilityConfig)
+  [ReachabilityConfig.Has reachability config]
   (sender receiver : Participant) (bytes : Bytes)
   : (sendAuthenticatedConfidentialAttacker sender receiver bytes).PreservesReachability config
     (fun tr => participantAuthenticationCompromised tr sender ∧ bytes.AttackerKnows tr)
     (fun i tr => authenticatedConfidentialMessageSentAt tr sender receiver bytes i) := by
-  dsimp only [sendAuthenticatedConfidentialAttacker, Traceful.PreservesReachability]
   intro tr h_reach h_pre
-
-  apply appendEntry.preservesReachability
-  . assumption
-  . trivial
-  done
+  dsimp only[authenticatedConfidentialMessageSentAt]
+  constructor
+  . have := Traceful.PreservesReachability_base sendAuthenticatedConfidentialAttacker.reachability config (sender, receiver, bytes) tr h_reach (by grind[sendAuthenticatedConfidentialAttacker.reachability])
+    exact this.1
+  . simp
+    simp only [sendAuthenticatedConfidentialAttacker, appendEntry, Traceful.run_mk]
+    grind[Trace.at?_append]
 
 public
 theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
@@ -799,13 +841,10 @@ theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
   (config : ReachabilityConfig)
   (sender receiver : Participant) (handle : Nat)
   : (receiveAuthenticatedConfidentialAttacker sender receiver handle).PreservesReachability config
-    (fun tr => participantConfidentialityCompromised tr receiver ∧ (∃ bytes, authenticatedConfidentialMessageSentAt tr sender receiver bytes handle))
+    (fun tr => participantConfidentialityCompromised tr receiver)
     (fun bytes tr => bytes.AttackerKnows tr) := by
   dsimp only [receiveAuthenticatedConfidentialAttacker, Traceful.PreservesReachability]
   intro tr h_reach h_pre
-
-  let ⟨comp, sent⟩ := h_pre
-  obtain ⟨_, sent⟩ := sent
 
   apply Traceful.PreservesReachabilityFrom_bind
   . apply getEntryExtended.preservesReachability
@@ -846,7 +885,6 @@ theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
   done
 
 
-
 variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [BytesInvariants] [BytesInvariantsProofs]
@@ -856,41 +894,27 @@ variable
   [TraceInvariant.Has ProofEntryT]  [TraceInvariant.Has Compromise.ProofEntryT]
   [BaseAttackerKnowledge] [AttackerKnowledge]
 
-@[expose]
-public section
--- using abbrev instead of def allows these to be unfolded by simp
-
-abbrev sendAuthenticatedConfidentialAttacker.reachability: ReachabilityConfig where
-  Input := Participant × Participant × Bytes
-  -- knowledge of message and compromisation of sender
-  PreCond input tr := input.snd.snd.AttackerKnows tr ∧ participantAuthenticationCompromised tr input.fst
-  step input := ⟨ _, sendAuthenticatedConfidentialAttacker input.fst input.snd.fst input.snd.snd ⟩
-
-abbrev receiveAuthenticatedConfidentialAttacker.reachability: ReachabilityConfig where
-  Input := Participant × Participant × Nat
-  -- compromisation of receiver
-  PreCond input tr := participantConfidentialityCompromised tr input.snd.fst
-  step input := ⟨ _, receiveAuthenticatedConfidential input.fst input.snd.fst input.snd.snd ⟩
-
-abbrev compromiseParticipantAuthentication.reachability: ReachabilityConfig := .make compromiseParticipantAuthentication
-
-
 -- analogous to LongTermKeys
-def reachability.internal (i:Fin 3) : ReachabilityConfig := match i with
+@[expose]
+public
+def reachability.internal (i:Fin 4) : ReachabilityConfig := match i with
   | 0 => compromiseParticipantAuthentication.reachability
-  | 1 => receiveAuthenticatedConfidentialAttacker.reachability
-  | 2 => sendAuthenticatedConfidentialAttacker.reachability
+  | 1 => compromiseParticipantConfidentiality.reachability
+  | 2 => receiveAuthenticatedConfidentialAttacker.reachability
+  | 3 => sendAuthenticatedConfidentialAttacker.reachability
 
 
+@[expose]
+public
 def reachability : ReachabilityConfig :=
   .combine reachability.internal
 
-end
 
 -- required in order to use the individual configs directly
 public instance: ReachabilityConfig.HasStep compromiseParticipantAuthentication.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 0) (.combine (reachability.internal))
-public instance: ReachabilityConfig.HasStep receiveAuthenticatedConfidentialAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 1) (.combine (reachability.internal))
-public instance: ReachabilityConfig.HasStep sendAuthenticatedConfidentialAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 2) (.combine (reachability.internal))
+public instance: ReachabilityConfig.HasStep compromiseParticipantConfidentiality.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 1) (.combine (reachability.internal))
+public instance: ReachabilityConfig.HasStep receiveAuthenticatedConfidentialAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 2) (.combine (reachability.internal))
+public instance: ReachabilityConfig.HasStep sendAuthenticatedConfidentialAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 3) (.combine (reachability.internal))
 
 
 variable
@@ -914,6 +938,20 @@ public instance: ReachableImpliesInvariant compromiseParticipantAuthentication.r
     let pf := (compromiseParticipantAuthentication.proof participant).pf
     unfold hoareTriple at *
     unfold compromiseParticipantAuthentication.reachability
+    simp
+    simp at pf
+    intro tr h_inv
+    let ⟨ trp, pf ⟩ := pf tr h_inv
+    refine ⟨ trp, ?_ ⟩
+    grind
+
+public instance: ReachableImpliesInvariant compromiseParticipantConfidentiality.reachability where
+  pf input := by
+    let participant := input
+    apply HoareTriple.mk
+    let pf := (compromiseParticipantConfidentiality.proof participant).pf
+    unfold hoareTriple at *
+    unfold compromiseParticipantConfidentiality.reachability
     simp
     simp at pf
     intro tr h_inv
@@ -949,8 +987,9 @@ public instance: ReachableImpliesInvariant sendAuthenticatedConfidentialAttacker
 
 public instance: ∀ i, ReachableImpliesInvariant (reachability.internal i)
   | 0 => inferInstanceAs <| ReachableImpliesInvariant compromiseParticipantAuthentication.reachability
-  | 1 => inferInstanceAs <| ReachableImpliesInvariant receiveAuthenticatedConfidentialAttacker.reachability
-  | 2 => inferInstanceAs <| ReachableImpliesInvariant sendAuthenticatedConfidentialAttacker.reachability
+  | 1 => inferInstanceAs <| ReachableImpliesInvariant compromiseParticipantConfidentiality.reachability
+  | 2 => inferInstanceAs <| ReachableImpliesInvariant receiveAuthenticatedConfidentialAttacker.reachability
+  | 3 => inferInstanceAs <| ReachableImpliesInvariant sendAuthenticatedConfidentialAttacker.reachability
 
 public instance: ReachableImpliesInvariant (reachability) := inferInstanceAs (ReachableImpliesInvariant (.combine reachability.internal))
 
