@@ -91,6 +91,14 @@ def sendConfidentialAttacker (sender receiver : Participant) (msg: Bytes): Trace
   appendEntry entry
 
 public
+def receiveConfidentialAttacker [ExecTraceTypes.Has Compromise.ExecEntryT] (_sender receiver : Participant) (handle: Nat) (comp_handle: Nat): Traceful Bytes := do
+  let comp_entry: Compromise.ExecEntryT ← getEntryExtended comp_handle
+  guard (comp_entry.participant = receiver)
+  let entry: ExecEntryT ← getEntryExtended handle
+  guard (entry.receiver = receiver)
+  return entry.payload
+
+public
 def sendConfidential (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
   let entry := ({sender, receiver, payload:=msg}: ExecEntryT)
   appendEntry entry
@@ -98,7 +106,6 @@ def sendConfidential (sender receiver : Participant) (msg: Bytes): Traceful Nat 
 public
 def receiveConfidential (_sender receiver : Participant) (handle: Nat): Traceful Bytes := do
   let entry: ExecEntryT ← getEntryExtended handle
-  -- differs from authenticated
   guard (entry.receiver = receiver)
   return entry.payload
 
@@ -252,7 +259,7 @@ instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
 public
 instance
   [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes] [BytesInvariants]
+  [ProofTraceTypes]
   : SubTraceInvariant ProofEntryT
 where
   invariant _tr _entry :=
@@ -502,12 +509,14 @@ theorem entry_at_implies_erase_entry_at
 
 variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants] [BytesInvariantsProofs]
   [CommunicationInvariants]
   [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
-  [BytesInvariants] [BytesInvariantsProofs]
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
+  [TraceInvariant.Has Compromise.ProofEntryT]
 
 -- QUESTION: warning seems to be false positive, step fails if BytesInvariantsProofs missing
 @[instance]
@@ -561,6 +570,69 @@ theorem receiveConfidential.proof
       SubTraceInvariant.invariant (tr.prefix handle) proofEntry ∧
       tr.at? handle = some proofEntry := by grind
   obtain ⟨ proof_entry, h_entry ⟩ := h_entry
+  have : proof_entry = entry := by
+    simp[ErasableProofEntry.erase] at h_entry
+    grind
+  rename_i p; clear p
+  have : tr.at? handle = some proof_entry := by grind
+  clear h_entry
+  -- guard
+  step
+  -- pure
+  step
+  have h_entry_at : tr.at? handle = some proof_entry := by assumption
+  have entry_inv : SubTraceInvariant.invariant (tr.prefix handle) proof_entry := by
+    let i := Trace.invariant_at tr handle (by grind) h
+    rewrite[←TraceInvariant.Has.inv_commutes (ProofEntryT := ProofEntryT)]
+    rewrite[TraceInvariant.Has.inv_commutes]
+    grind[Trace.at?_eq_some, Trace.invariant_at, TraceInvariant.Has.inv_commutes]
+  simp[SubTraceInvariant.invariant] at entry_inv
+  obtain ⟨ pub, entry_inv ⟩ := entry_inv
+  . grind
+  . right
+    refine ⟨ ?_, entry.sender, ?_ ⟩
+    . grind
+    . grind[CommunicationInvariants.confidential_later]
+
+@[instance]
+public
+theorem receiveConfidentialAttacker.proof
+  [ExecEntryAssociatedWithProofEntry Compromise.ExecEntryT Compromise.ProofEntryT]
+  (sender receiver : Participant)
+  (handle comp_handle: Nat)
+  : HoareTriple
+    (receiveConfidentialAttacker sender receiver handle comp_handle)
+    (fun _ => True)
+    (fun msg tr =>
+      msg.Publishable tr ∨ (
+        msg.Invariant tr ∧
+        -- we don't know if the message actually came from the expected sender
+        ∃ sender', CommunicationInvariants.confidential tr sender' receiver msg
+      )
+    )
+:= by
+  apply HoareTriple.mk
+  unfold receiveConfidentialAttacker
+  -- getEntry
+  step
+  -- postcondition of getEntry
+  obtain ⟨ proof_entry, h_entry ⟩ : ∃ proofEntry:Compromise.ProofEntryT,
+      comp_entry = ErasableProofEntry.erase proofEntry ∧
+      tr.at? comp_handle = some proofEntry := by grind
+  have : proof_entry = comp_entry := by
+    simp[ErasableProofEntry.erase] at h_entry
+    grind
+  rename_i p; clear p
+  have : tr.at? comp_handle = some proof_entry := by grind
+  clear h_entry
+  -- guard
+  step
+  -- getEntry
+  step
+  -- postcondition of getEntry
+  obtain ⟨ proof_entry, h_entry ⟩ : ∃ proofEntry:ProofEntryT,
+      entry = ErasableProofEntry.erase proofEntry ∧
+      tr.at? handle = some proofEntry := by grind
   have : proof_entry = entry := by
     simp[ErasableProofEntry.erase] at h_entry
     grind
@@ -639,22 +711,30 @@ def sendConfidential.reachability: ReachabilityConfig where
   PreCond _input _tr := True
   step input := ⟨ _, sendConfidential input.fst input.snd.fst input.snd.snd ⟩
 
+-- not added to global transition system
+def receiveConfidential.reachability: ReachabilityConfig where
+  Input := Participant × Participant × Nat
+  PreCond input tr := participantCompromised tr input.snd.fst ∧ ∃ b, confidentialMessageSentAt tr input.fst input.snd.fst b input.snd.snd
+  step input := ⟨ _, receiveConfidential input.fst input.snd.fst input.snd.snd ⟩
+
+
 def sendConfidentialAttacker.reachability: ReachabilityConfig where
   Input := Participant × Participant × Bytes
   PreCond input tr := input.snd.snd.AttackerKnows tr
   step input := ⟨ _, sendConfidentialAttacker input.fst input.snd.fst input.snd.snd ⟩
 
-def receiveConfidential.reachability: ReachabilityConfig where
-  Input := Participant × Participant × Nat
-  PreCond input tr := participantCompromised tr input.snd.fst ∧ ∃ b, confidentialMessageSentAt tr input.fst input.snd.fst b input.snd.snd
-  step input := ⟨ _, receiveConfidential input.fst input.snd.fst input.snd.snd ⟩
+def receiveConfidentialAttacker.reachability: ReachabilityConfig where
+  Input := Participant × Participant × Nat × Nat
+  PreCond input tr := participantCompromisedAt tr input.snd.fst input.snd.snd.snd ∧ ∃ b, confidentialMessageSentAt tr input.fst input.snd.fst b input.snd.snd.fst
+  step input := ⟨ _, receiveConfidentialAttacker input.fst input.snd.fst input.snd.snd.fst input.snd.snd.snd ⟩
+
 
 def compromiseParticipant.reachability: ReachabilityConfig := .make compromiseParticipant
 
 -- analogous to LongTermKeys
 def reachability.internal (i:Fin 3) : ReachabilityConfig := match i with
   | 0 => compromiseParticipant.reachability
-  | 1 => receiveConfidential.reachability
+  | 1 => receiveConfidentialAttacker.reachability
   | 2 => sendConfidentialAttacker.reachability
 
 def reachability : ReachabilityConfig :=
@@ -662,7 +742,7 @@ def reachability : ReachabilityConfig :=
 
 -- required in order to use the individual configs directly
 public instance: ReachabilityConfig.HasStep compromiseParticipant.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 0) (.combine (reachability.internal))
-public instance: ReachabilityConfig.HasStep receiveConfidential.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 1) (.combine (reachability.internal))
+public instance: ReachabilityConfig.HasStep receiveConfidentialAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 1) (.combine (reachability.internal))
 public instance: ReachabilityConfig.HasStep sendConfidentialAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 2) (.combine (reachability.internal))
 
 end
@@ -720,7 +800,7 @@ theorem sendConfidentialAttacker.preservesReachability
     grind[Trace.at?_append]
 
 public
-theorem receiveConfidential.preservesReachability
+theorem receiveConfidentialAttacker.preservesReachability
   [ExecTraceTypes]
   [ExecTraceTypes.Has ExecEntryT] [ ExecTraceTypes.Has Compromise.ExecEntryT]
   (config : ReachabilityConfig)
@@ -781,13 +861,13 @@ public instance: ReachableImpliesInvariant compromiseParticipant.reachability wh
     refine ⟨ trp, ?_ ⟩
     grind
 
-public instance: ReachableImpliesInvariant receiveConfidential.reachability where
+public instance: ReachableImpliesInvariant receiveConfidentialAttacker.reachability where
   pf input := by
-    have ⟨ sender, receiver, handle ⟩ := input
+    have ⟨ sender, receiver, handle, comp_handle ⟩ := input
     apply HoareTriple.mk
-    let pf := (receiveConfidential.proof sender receiver handle).pf
+    let pf := (receiveConfidentialAttacker.proof sender receiver handle comp_handle).pf
     unfold hoareTriple at *
-    unfold receiveConfidential.reachability
+    unfold receiveConfidentialAttacker.reachability
     simp
     simp at pf
     simp[wp]
@@ -809,7 +889,7 @@ public instance: ReachableImpliesInvariant sendConfidentialAttacker.reachability
 
 public instance: ∀ i, ReachableImpliesInvariant (reachability.internal i)
   | 0 => inferInstanceAs <| ReachableImpliesInvariant compromiseParticipant.reachability
-  | 1 => inferInstanceAs <| ReachableImpliesInvariant receiveConfidential.reachability
+  | 1 => inferInstanceAs <| ReachableImpliesInvariant receiveConfidentialAttacker.reachability
   | 2 => inferInstanceAs <| ReachableImpliesInvariant sendConfidentialAttacker.reachability
 
 public instance: ReachableImpliesInvariant (reachability) := inferInstanceAs (ReachableImpliesInvariant (.combine reachability.internal))

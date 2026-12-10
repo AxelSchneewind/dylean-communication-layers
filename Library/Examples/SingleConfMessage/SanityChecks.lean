@@ -128,8 +128,8 @@ section compromised
 def compromisedProtocolRun : Traceful Bytes := do
   let i ← prepare_message alice bob
   let j ← send_message alice bob i
-  let _ ← Communication.Confidential.compromiseParticipant bob
-  let msg' ← Communication.Confidential.receiveConfidential alice bob j
+  let c ← Communication.Confidential.compromiseParticipant bob
+  let msg' ← Communication.Confidential.receiveConfidentialAttacker alice bob j c
   let _ ← receive_message alice bob j
   return msg'
 
