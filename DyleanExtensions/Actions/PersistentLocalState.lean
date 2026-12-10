@@ -9,7 +9,11 @@ import DY.Meta.Step
 public import DY.Actions.PersistentLocalState
 import all DY.Actions.PersistentLocalState
 
+public import DyleanExtensions.Actions.PersistentGlobalState
+import all DyleanExtensions.Actions.PersistentGlobalState
+
 import all DyleanExtensions.Manipulation
+import all DyleanExtensions.Trace.Reachability
 
 namespace DY.PersistentLocalState
 
@@ -20,48 +24,52 @@ section Proof
 public
 theorem storeLocalState.preservesReachability
   {StateT: Type}
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [ExecTraceTypes] [ExecTraceTypes.Has (State.ExecEntryT StateT)]
-                   [ExecTraceTypes.Has (PersistentGlobalState.State.ExecEntryT (LocalState StateT))]
   (participant: Participant) (state: StateT)
   (config : ReachabilityConfig)
-  : (storeLocalState participant state).PreservesReachability config (fun tr => True) (fun index tr => tr.at? index = some (PersistentGlobalState.State.ExecEntryT.mk ({ participant, state }: LocalState StateT))) := by
-  unfold storeLocalState PersistentGlobalState.storeGlobalState
-  simp[Traceful.PreservesReachability]
-  intro tr h_reach
+  [(PersistentGlobalState.reachability (LocalState StateT)).Has config]
+  : (storeLocalState participant state).PreservesReachability config
+    (fun _tr => True)
+    (fun index tr => tr.at? index = some (PersistentGlobalState.State.ExecEntryT.mk ({ participant, state }: LocalState StateT)))
+  := by
+  intro tr h_reach h_pre
+  constructor
+  . have := Traceful.PreservesReachability_base (PersistentGlobalState.reachability (LocalState StateT)) config ({participant, state}) tr h_reach (by trivial)
+    exact this.1
+  . grind[Trace.at?_append]
 
-  -- apply appendEntry.preservesReachability
-  -- apply Traceful.PreservesReachability_base config _ _
-  -- . sorry
-  -- . sorry
-  -- . sorry
 
-  sorry
 
 public
 theorem getLocalState.preservesReachability
+  [BytesFunctor]
   {StateT: Type}
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [ExecTraceTypes] [ExecTraceTypes.Has (State.ExecEntryT StateT)]
-                   [ExecTraceTypes.Has (PersistentGlobalState.State.ExecEntryT (LocalState StateT))]
+  [ExecTraceTypes] [inst: ExecTraceTypes.Has (State.ExecEntryT StateT)]
   (participant: Participant) (handle: Nat)
   (config : ReachabilityConfig)
   : (getLocalState (StateT:=StateT) participant handle).PreservesReachability config
-      (fun tr => ∃ state, tr.at? handle = some (PersistentGlobalState.State.ExecEntryT.mk ({ participant, state }: LocalState StateT)))
-      (fun state tr => tr.at? handle = some (PersistentGlobalState.State.ExecEntryT.mk ({ participant, state }: LocalState StateT))) := by
-  unfold getLocalState PersistentGlobalState.getGlobalState
-  simp[Traceful.PreservesReachability]
-  intro tr h_reach state h_pre
-  apply Traceful.PreservesReachabilityFrom_bind
-  . sorry -- apply getEntry.preservesReachability
-  . assumption
-  . sorry -- grind
-  intro state tr h_post h_reach h_le
-  -- apply Traceful.PreservesReachability_base config _ _
-  -- . sorry
-  -- . sorry
-  -- . sorry
-  repeat sorry
+      (fun _tr => True)
+      (fun state tr => tr.at? handle = some (PersistentGlobalState.State.ExecEntryT.mk ({ participant, state }: LocalState StateT)))
+  := by
+    unfold Traceful.PreservesReachability
+    intro tr h_reach h_pre
+
+    apply Traceful.PreservesReachabilityFrom_bind
+    . apply PersistentGlobalState.getGlobalState.preservesReachability
+    . assumption
+    . assumption
+    intro local_state tr_state h_post h_reach h_le
+
+    apply Traceful.PreservesReachabilityFrom_bind
+    . apply guard_preservesReachability
+    . assumption
+    . assumption
+    intro _ tr h_post h_reach h_le
+
+    apply Traceful.PreservesReachabilityFrom_pure
+    . assumption
+    . grind[LocalState]
+    done
 
 end Proof
 
