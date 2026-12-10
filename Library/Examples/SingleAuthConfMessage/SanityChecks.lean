@@ -149,9 +149,7 @@ theorem compromisedProtocolRun_preservesReachability
   apply Traceful.PreservesReachabilityFrom_bind
   . apply Communication.AuthenticatedConfidential.receiveAuthenticatedConfidentialAttacker.preservesReachability
   . assumption
-  . constructor
-    . assumption
-    . assumption
+  . assumption
   intro msg' tr post tr_inv le
 
   -- receive_message
