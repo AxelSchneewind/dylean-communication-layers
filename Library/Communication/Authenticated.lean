@@ -5,6 +5,8 @@ public import DY.Bytes
 public import DY.Actions.PersistentLocalState
 import DY.Meta.Step
 
+import all DY.Trace.Manipulation
+
 public import DyleanExtensions.Trace.Basic
 public import DyleanExtensions.Trace.Reachability
 public import DyleanExtensions.Manipulation
@@ -428,25 +430,6 @@ public
 abbrev receiveAuthenticated.post (sender : Participant) (handle: Nat) (msg: Bytes) (tr : ProofTrace) : Prop :=
     msg.Publishable tr ∧ ((∃ receiver', authenticatedMessageSentAt tr.erase sender receiver' msg handle) ∨ participantCompromised tr.erase sender)
 
-public
-theorem receiveAuthenticated.post_le (sender : Participant) (handle: Nat) (msg: Bytes) (tr1 tr2 : ProofTrace)
-  [BytesInvariantsProofs]
-  : tr1 ≤ tr2
-    → receiveAuthenticated.post sender handle msg tr1 → receiveAuthenticated.post sender handle msg tr2
-  := by
-    unfold receiveAuthenticated.post
-    intro h_le pred
-    obtain ⟨pub, ⟨ receiver', sent ⟩  | comp ⟩ := pred
-    constructor
-    . grind[Bytes.Publishable_later_fast]
-    . left; refine⟨receiver', ?_⟩; grind[Bytes.Publishable_later_fast, authenticatedMessageSentAt_le]
-    constructor
-    . grind[Bytes.Publishable_later_fast]
-    . right; grind[participantCompromised_le]
-
-grind_pattern [grind_later] receiveAuthenticated.post_le =>
-tr1 ≤ tr2, receiveAuthenticated.post_le sender handle msg tr1
-
 @[instance]
 public
 theorem receiveAuthenticated.proof
@@ -496,24 +479,8 @@ section
 
 omit [BytesFunctor]
 
--- compromisedProtocolRun_preservesReachability needs postcondition of compromiseParticipant
-public
-theorem compromiseParticipant.preservesReachability
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  (config : ReachabilityConfig)
-  (alice : Participant)
-  : (compromiseParticipant alice).PreservesReachability config (fun _x => True) (fun i tr => participantCompromisedAt tr alice i) := by
-  dsimp only [compromiseParticipant]
-  intro tr h_reach h_pre
-  simp[participantCompromisedAt]
-  apply appendEntry.preservesReachability
-  . assumption
-  . trivial
-section
-
-end
-
+@[expose]
+public section
 
 variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
@@ -524,32 +491,25 @@ variable
   [TraceInvariant.Has ProofEntryT]  [TraceInvariant.Has Compromise.ProofEntryT]
   [BaseAttackerKnowledge] [AttackerKnowledge]
 
-@[expose] public section
--- using abbrev instead of def allows these to be unfolded by simp
 
-abbrev sendAuthenticatedAttacker.reachability: ReachabilityConfig where
+def sendAuthenticatedAttacker.reachability: ReachabilityConfig where
   Input := Participant × Participant × Bytes
   PreCond input tr := participantCompromised tr input.fst ∧ input.snd.snd.AttackerKnows tr
   step input := ⟨ _, sendAuthenticatedAttacker input.fst input.snd.fst input.snd.snd ⟩
 
-abbrev receiveAuthenticated.reachability: ReachabilityConfig where
+def receiveAuthenticated.reachability: ReachabilityConfig where
   Input := Participant × Nat
   PreCond _input _tr := True
   step input := ⟨ _, receiveAuthenticated input.fst input.snd ⟩
 
-abbrev compromiseParticipant.reachability: ReachabilityConfig := .make (fun (participant) => compromiseParticipant participant)
-
+def compromiseParticipant.reachability: ReachabilityConfig := .make (fun (participant) => compromiseParticipant participant)
 
 -- analogous to LongTermKeys
-public
 def reachability.internal (i:Fin 3) : ReachabilityConfig := match i with
       | 0 => compromiseParticipant.reachability
       | 1 => receiveAuthenticated.reachability
       | 2 => sendAuthenticatedAttacker.reachability
-end
 
-@[expose]
-public
 def reachability : ReachabilityConfig :=
   .combine reachability.internal
 
@@ -557,6 +517,47 @@ def reachability : ReachabilityConfig :=
 public instance: ReachabilityConfig.HasStep compromiseParticipant.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 0) (.combine (reachability.internal))
 public instance: ReachabilityConfig.HasStep receiveAuthenticated.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 1) (.combine (reachability.internal))
 public instance: ReachabilityConfig.HasStep sendAuthenticatedAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 2) (.combine (reachability.internal))
+
+end
+
+
+
+-- compromisedProtocolRun_preservesReachability needs postcondition of compromiseParticipant
+public
+theorem compromiseParticipant.preservesReachability
+  [ExecTraceTypes]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  (config : ReachabilityConfig)
+  [ReachabilityConfig.Has reachability config]
+  (participant : Participant)
+  : (compromiseParticipant participant).PreservesReachability config (fun _x => True) (fun i tr => participantCompromisedAt tr participant i) := by
+  intro tr h_reach h_pre
+  dsimp only[participantCompromisedAt]
+  constructor
+  . have := Traceful.PreservesReachability_base compromiseParticipant.reachability config participant tr h_reach (by trivial)
+    exact this.1
+  . simp only [compromiseParticipant, appendEntry, Traceful.run_mk]
+    grind[Trace.at?_append]
+
+public
+theorem sendAuthenticatedAttacker.preservesReachability
+  [BytesFunctor]
+  [ExecTraceTypes]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [BaseAttackerKnowledge] [AttackerKnowledge]
+  (config : ReachabilityConfig)
+  [ReachabilityConfig.Has reachability config]
+  (sender receiver : Participant) (msg : Bytes)
+  : (sendAuthenticatedAttacker sender receiver msg).PreservesReachability config (fun tr => participantCompromised tr sender ∧ msg.AttackerKnows tr) (fun i tr => authenticatedMessageSentAt tr sender receiver msg i) := by
+  intro tr h_reach h_pre
+  dsimp only[authenticatedMessageSentAt]
+  constructor
+  . have := Traceful.PreservesReachability_base sendAuthenticatedAttacker.reachability config (sender, receiver, msg) tr h_reach (by trivial)
+    exact this.1
+  . simp only [sendAuthenticatedAttacker, appendEntry, Traceful.run_mk]
+    grind[Trace.at?_append]
+
 
 
 variable
@@ -569,9 +570,8 @@ variable
   [ProofTraceTypes.Has Compromise.ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
   [TraceInvariant.Has Compromise.ProofEntryT]
-  [BaseAttackerKnowledge]
-  [BaseAttackerKnowledgeTheorem]
-  [AttackerKnowledgeTheorem]
+  [BaseAttackerKnowledge] [AttackerKnowledge]
+  [BaseAttackerKnowledgeTheorem] [AttackerKnowledgeTheorem]
 
 public instance: ReachableImpliesInvariant compromiseParticipant.reachability where
   pf input := by
