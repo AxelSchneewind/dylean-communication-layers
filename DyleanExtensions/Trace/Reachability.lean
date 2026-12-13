@@ -77,29 +77,4 @@ theorem guard_preservesReachability
   done
 
 
-public
-theorem genRand.preservesReachability
-  [BytesFunctor]
-  [BytesFunctor.Has Random.SubF]
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has Random.ExecEntryT]
-  (config: ReachabilityConfig)
-  (size : Nat)
-  : (Random.genRand size : Traceful Bytes).PreservesReachability config (fun _ => True) (fun _ _tr => True)
-:= by
-  intro tr h_reach h_pre
-  dsimp only[Random.genRand]
-
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply appendEntry.preservesReachability
-  . assumption
-  . trivial
-  intro i tr h_post h_reach h_le
-
-  apply Traceful.PreservesReachabilityFrom_pure
-  . assumption
-  . trivial
-
-  done
-
 end DY
