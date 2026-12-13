@@ -301,6 +301,7 @@ variable
     [BaseAttackerKnowledge.Has baseAttackerKnowledge]
     [BaseAttackerKnowledge.Has Compromise.baseAttackerKnowledge]
 
+-- TODO: check PeristentLocalState
 @[grind .]
 public
 theorem confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
@@ -514,9 +515,7 @@ variable
   [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
 
 -- QUESTION: warning seems to be false positive, step fails if BytesInvariantsProofs missing
 @[instance]
@@ -593,6 +592,11 @@ theorem receiveConfidential.proof
     refine ⟨ ?_, entry.sender, ?_ ⟩
     . grind
     . grind[CommunicationInvariants.confidential_later]
+
+
+variable
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has Compromise.ProofEntryT] in
 
 @[instance]
 public
@@ -717,18 +721,13 @@ def receiveConfidential.reachability: ReachabilityConfig where
   PreCond input tr := participantCompromised tr input.snd.fst ∧ ∃ b, confidentialMessageSentAt tr input.fst input.snd.fst b input.snd.snd
   step input := ⟨ _, receiveConfidential input.fst input.snd.fst input.snd.snd ⟩
 
-
 def sendConfidentialAttacker.reachability: ReachabilityConfig where
   Input := Participant × Participant × Bytes
   PreCond input tr := input.snd.snd.AttackerKnows tr
   step input := ⟨ _, sendConfidentialAttacker input.fst input.snd.fst input.snd.snd ⟩
 
-def receiveConfidentialAttacker.reachability: ReachabilityConfig where
-  Input := Participant × Participant × Nat × Nat
-  PreCond input tr := participantCompromisedAt tr input.snd.fst input.snd.snd.snd ∧ ∃ b, confidentialMessageSentAt tr input.fst input.snd.fst b input.snd.snd.fst
-  step input := ⟨ _, receiveConfidentialAttacker input.fst input.snd.fst input.snd.snd.fst input.snd.snd.snd ⟩
 
-
+def receiveConfidentialAttacker.reachability: ReachabilityConfig := .make (fun (sender, receiver, handle, comp_handle) => receiveConfidentialAttacker sender receiver handle comp_handle)
 def compromiseParticipant.reachability: ReachabilityConfig := .make compromiseParticipant
 
 -- analogous to LongTermKeys
@@ -800,7 +799,7 @@ theorem sendConfidentialAttacker.preservesReachability
     grind[Trace.at?_append]
 
 public
-theorem receiveConfidentialAttacker.preservesReachability
+theorem receiveConfidential.preservesReachability
   [ExecTraceTypes]
   [ExecTraceTypes.Has ExecEntryT] [ ExecTraceTypes.Has Compromise.ExecEntryT]
   (config : ReachabilityConfig)
@@ -814,6 +813,50 @@ theorem receiveConfidentialAttacker.preservesReachability
 
   apply Traceful.PreservesReachabilityFrom_bind
   . apply getEntryExtended.preservesReachability config handle
+  . assumption
+  . trivial
+  intro entry tr h_post h_reach h_le
+
+  -- preserve reachability from guard
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply guard_preservesReachability
+  . assumption
+  . grind
+  intro _ tr h_post h_reach h_le
+
+  apply Traceful.PreservesReachabilityFrom_pure
+  . assumption
+  . grind[Trace.at?_le]
+  done
+
+public
+theorem receiveConfidentialAttacker.preservesReachability
+  [ExecTraceTypes]
+  [ExecTraceTypes.Has ExecEntryT] [ ExecTraceTypes.Has Compromise.ExecEntryT]
+  (config : ReachabilityConfig)
+  (sender receiver : Participant) (handle comp_handle : Nat)
+  : (receiveConfidentialAttacker sender receiver handle comp_handle).PreservesReachability config
+      (fun tr => participantCompromised tr receiver ∧ (∃ bytes, confidentialMessageSentAt tr sender receiver bytes handle))
+      (fun bytes tr => confidentialMessageSentAt tr sender receiver bytes handle) := by
+  dsimp only [receiveConfidentialAttacker, Traceful.PreservesReachability]
+  dsimp only[confidentialMessageSentAt]
+  intro tr h_reach h_pre
+
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply getEntryExtended.preservesReachability
+  . assumption
+  . trivial
+  intro entry tr h_post h_reach h_le
+
+  -- preserve reachability from guard
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply guard_preservesReachability
+  . assumption
+  . trivial
+  intro entry tr h_post h_reach h_le
+
+  apply Traceful.PreservesReachabilityFrom_bind
+  . apply getEntryExtended.preservesReachability
   . assumption
   . trivial
   intro entry tr h_post h_reach h_le

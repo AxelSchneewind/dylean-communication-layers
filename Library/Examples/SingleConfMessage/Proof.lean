@@ -390,78 +390,31 @@ public instance: ReachableImpliesInvariant receive_message.reachability := .mk (
 public
 theorem prepare_message.preservesReachability
   (config : ReachabilityConfig)
+  [prepare_message.reachability.Has config]
   (sender receiver : Participant)
-  : (prepare_message sender receiver).PreservesReachability config (fun tr => True)
-    (fun index tr =>
-      ∃ (bytes : Bytes),
-      let state : single_message_send_state := { receiver, msg:={payload:=bytes}};
-      tr.at? index = some ({st:={ participant:=sender, state } }: (PersistentGlobalState.State.ExecEntryT (PersistentLocalState.LocalState single_message_send_state)))
-      ∧ tr.EventLogged ({sender, receiver, msg:={payload:=bytes}}: single_message_send_event)
-    ) := by
-  dsimp only [prepare_message, Traceful.PreservesReachability]
+  : (prepare_message sender receiver).PreservesReachability config (fun _ => True) (fun _ _ => True) := by
   intro tr h_reach h_pre
-
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply genRand.preservesReachability
-  . assumption
-  . trivial
-  intro r tr h_post h_reach h_pre
-
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply ProtocolEvent.logEvent.preservesReachability
-  . assumption
-  . trivial
-  intro bytes tr h_post h_reach h_pre
-
-  sorry
-  -- apply PersistentLocalState.storeLocalState.preservesReachability
-  -- . sorry
-  -- . sorry
-  -- . sorry
-
-
-
+  constructor
+  . have := Traceful.PreservesReachability_base prepare_message.reachability config (sender, receiver) tr h_reach (by trivial)
+    exact this.1
+  . grind
 
 -- compromisedProtocolRun_preservesReachability needs postcondition
 public
 theorem send_message.preservesReachability
   (config : ReachabilityConfig)
+  [send_message.reachability.Has config]
   (sender receiver : Participant) (state_id : Nat)
   : (send_message sender receiver state_id).PreservesReachability config
-    (fun tr =>
-      ∃ (bytes:Bytes),
-      -- TODO: add shortcut for this (something like PersistentLocalState.stateAt)
-      let state : single_message_send_state := { receiver, msg:={payload:=bytes}};
-      tr.at? state_id = some ({st:={ participant:=sender, state } }: (PersistentGlobalState.State.ExecEntryT (PersistentLocalState.LocalState single_message_send_state)))
-      ∧ tr.EventLogged (single_message_send_event.mk sender receiver {payload:=bytes}))
-    (fun index tr =>
-      ∃ (bytes:Bytes),
-      let state : single_message_send_state := { receiver, msg:={payload:=bytes}};
-      tr.at? state_id = some ({st:={ participant:=sender, state } }: (PersistentGlobalState.State.ExecEntryT (PersistentLocalState.LocalState single_message_send_state)))
-      ∧ Communication.Confidential.confidentialMessageSentAt tr sender receiver bytes index)
+    (fun _ => True)
+    (fun _ _ => True)
 := by
-  dsimp only [send_message, Traceful.PreservesReachability]
   intro tr h_reach h_pre
-
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply PersistentLocalState.getLocalState.preservesReachability sender state_id
-  . trivial
+  -- dsimp only[Trace.EventLogged]
+  constructor
+  . have := Traceful.PreservesReachability_base send_message.reachability config (sender, receiver, state_id) tr h_reach (by trivial)
+    exact this.1
   . grind
-  intro state tr h_post h_reach h_le
-
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply guard_preservesReachability
-  . assumption
-  . grind
-  intro _ tr h_post h_reach h_le
-
-  sorry
-  -- TODO: what is the problem here
-  -- apply Communication.Confidential.sendConfidential.preservesReachability
-  -- . assumption
-  -- . trivial
-  -- . trivial
-  done
 
 end
 

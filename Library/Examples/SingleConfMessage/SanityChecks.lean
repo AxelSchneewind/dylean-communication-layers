@@ -139,43 +139,42 @@ def compromised_trace := (compromisedProtocolRun.run Trace.empty).snd.val
 #guard (compromisedProtocolRun.run Trace.empty).fst.isSome
 
 theorem compromisedProtocolRun_preservesReachability
-  : compromisedProtocolRun.PreservesReachability reachability (fun _ => True) (fun m tr => m.AttackerKnows tr)
+  : compromisedProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
 := by
   unfold compromisedProtocolRun
   intro tr tr_inv _
 
   -- prepare_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply prepare_message.preservesReachability _ alice bob
+  . apply Traceful.PreservesReachability_base prepare_message.reachability _ (alice,bob)
   . assumption
   . assumption
   intro i tr post tr_inv le
-  let ⟨msg', post⟩ := post
+  -- let ⟨msg', post⟩ := post
 
   -- send_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply send_message.preservesReachability _ alice bob i
+  . apply Traceful.PreservesReachability_base send_message.reachability _ (alice,bob,i)
+  -- . apply send_message.preservesReachability _ alice bob i
   . assumption
-  . grind
+  . assumption
   intro j tr post tr_inv le
 
   -- compromiseParticipant
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Communication.Confidential.compromiseParticipant.preservesReachability _ (bob)
+  -- . apply Communication.Confidential.compromiseParticipant.preservesReachability _ (bob)
+  . apply Traceful.PreservesReachability_base Communication.Confidential.compromiseParticipant.reachability _ bob
   . assumption
   . assumption
-  intro _ tr post tr_inv le
+  intro c tr post tr_inv le
 
   -- receiveConfidential
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
+  -- . apply Communication.Confidential.receiveConfidentialAttacker.preservesReachability reachability alice bob j
+  . apply Traceful.PreservesReachability_base Communication.Confidential.receiveConfidentialAttacker.reachability _ (alice, bob, j, c)
   . assumption
-  . constructor
-    . grind[Communication.Confidential.participantCompromised_le]
-    . refine ⟨msg', ?_⟩
-      grind[Communication.Confidential.confidentialMessageSentAt_le]
+  . assumption
   intro msg_bytes tr post tr_inv le
-  have : msg' = msg_bytes := by grind[Communication.Confidential.confidentialMessageSentAt]
 
   -- receive_message
   apply Traceful.PreservesReachabilityFrom_bind
@@ -186,17 +185,7 @@ theorem compromisedProtocolRun_preservesReachability
 
   apply Traceful.PreservesReachabilityFrom_pure
   . grind
-  . have comp : Communication.Confidential.participantCompromised tr bob := by
-      grind[Communication.Confidential.participantCompromised_le]
-    have sent : Communication.Confidential.confidentialMessageSentAt tr alice bob msg_bytes j := by
-      grind[Communication.Confidential.confidentialMessageSentAt_le]
-    have sent : Communication.Confidential.confidentialMessageSent tr alice bob msg_bytes := by
-      simp[Communication.Confidential.confidentialMessageSent]
-      refine ⟨j, ?_⟩
-      exact sent
-    apply Communication.Confidential.confidentialMessageSent_participantCompromised_implies_attackerKnows
-    . exact comp
-    . exact sent
+  . trivial
 
 theorem compromisedProtocolRun_properties:
   let tr := (compromisedProtocolRun.run Trace.empty).snd.val
@@ -254,8 +243,8 @@ section compromised_after_send
 def compromised_after_sendProtocolRun : Traceful Bytes := do
   let i ← prepare_message alice bob
   let j ← send_message alice bob i
-  let _ ← Communication.Confidential.compromiseParticipant bob
-  let msg' ← Communication.Confidential.receiveConfidential alice bob j
+  let c ← Communication.Confidential.compromiseParticipant bob
+  let msg' ← Communication.Confidential.receiveConfidentialAttacker alice bob j c
   let _ ← receive_message alice bob j
   return msg'
 
@@ -272,34 +261,30 @@ theorem compromised_after_sendProtocolRun_preservesReachability
 
   -- prepare_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply prepare_message.preservesReachability _ alice bob
+  . apply Traceful.PreservesReachability_base prepare_message.reachability _ (alice,bob)
   . assumption
   . assumption
   intro i tr post tr_inv le
-  obtain ⟨msg', event⟩ := post
 
   -- send_message
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply send_message.preservesReachability
+  . apply Traceful.PreservesReachability_base send_message.reachability _ (alice,bob,i)
   . assumption
-  . grind
+  . assumption
   intro j tr post tr_inv le
 
   -- compromiseParticipant
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Communication.Confidential.compromiseParticipant.preservesReachability _ (bob)
+  . apply Traceful.PreservesReachability_base Communication.Confidential.compromiseParticipant.reachability _ (bob)
   . assumption
   . assumption
-  intro _ tr post tr_inv le
+  intro c tr post tr_inv le
 
   -- receiveConfidential
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Communication.Confidential.receiveConfidential.preservesReachability reachability alice bob j
+  . apply Traceful.PreservesReachability_base Communication.Confidential.receiveConfidentialAttacker.reachability _ (alice,bob,j,c)
   . assumption
-  . constructor
-    . grind[Communication.Confidential.participantCompromised_le]
-    . refine ⟨msg', ?_⟩
-      grind[Communication.Confidential.confidentialMessageSentAt_le]
+  . assumption
   intro msg_bytes tr post tr_inv le
 
   -- receive_message

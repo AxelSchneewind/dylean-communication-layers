@@ -77,7 +77,9 @@ instance [Repr Bytes] : Repr ExecEntryT where
 variable [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
 
 public
-def sendAuthenticatedAttacker (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
+def sendAuthenticatedAttacker [ExecTraceTypes.Has Compromise.ExecEntryT] (sender receiver : Participant) (msg: Bytes) (comp_handle: Nat): Traceful Nat := do
+  let comp_entry: Compromise.ExecEntryT ← getEntryExtended comp_handle
+  guard (comp_entry.participant = sender)
   let entry: ExecEntryT := {sender, receiver, payload:=msg}
   appendEntry entry
 
@@ -365,14 +367,19 @@ variable
   [ProofTraceTypes.Has ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
 
+
+variable
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has Compromise.ProofEntryT] in
+
 @[instance]
 public
 theorem sendAuthenticatedAttacker.proof
   [BytesInvariantsProofs]
   (sender receiver: Participant)
-  (msg: Bytes)
+  (msg: Bytes) (comp_handle: Nat)
   : HoareTriple
-    (sendAuthenticatedAttacker sender receiver msg)
+    (sendAuthenticatedAttacker sender receiver msg comp_handle)
     (fun tr => msg.Publishable tr ∧ participantCompromised tr.erase sender)
     -- could probably drop the postcondition
     (fun i tr => authenticatedMessageSentAt tr.erase sender receiver msg i)
@@ -380,6 +387,11 @@ theorem sendAuthenticatedAttacker.proof
   apply HoareTriple.mk
   unfold sendAuthenticatedAttacker
   dsimp only
+  -- getEntry
+  step
+  rename_i p; clear p
+  -- guard
+  step
   -- appendEntry
   let entry := ({sender, receiver, payload:=msg} : ExecEntryT)
   step with ⟨ fun _ => entry ⟩ by
@@ -397,6 +409,7 @@ theorem sendAuthenticatedAttacker.proof
 public
 abbrev sendAuthenticated.pre (sender receiver : Participant) (msg: Bytes) (tr : ProofTrace) [BytesInvariantsProofs] : Prop :=
   msg.Publishable tr ∧ CommunicationInvariants.authenticated tr sender receiver msg
+
 
 @[instance]
 public
@@ -429,6 +442,8 @@ theorem sendAuthenticated.proof
 public
 abbrev receiveAuthenticated.post (sender : Participant) (handle: Nat) (msg: Bytes) (tr : ProofTrace) : Prop :=
     msg.Publishable tr ∧ ((∃ receiver', authenticatedMessageSentAt tr.erase sender receiver' msg handle) ∨ participantCompromised tr.erase sender)
+
+
 
 @[instance]
 public
@@ -493,9 +508,10 @@ variable
 
 
 def sendAuthenticatedAttacker.reachability: ReachabilityConfig where
-  Input := Participant × Participant × Bytes
-  PreCond input tr := participantCompromised tr input.fst ∧ input.snd.snd.AttackerKnows tr
-  step input := ⟨ _, sendAuthenticatedAttacker input.fst input.snd.fst input.snd.snd ⟩
+  Input := Participant × Participant × Bytes × Nat
+  -- without participantCompromisedAt, cannot show ReachableImpliesInvariant as easily
+  PreCond input tr := input.snd.snd.fst.AttackerKnows tr ∧ participantCompromisedAt tr input.fst input.snd.snd.snd
+  step input := ⟨ _, sendAuthenticatedAttacker input.fst input.snd.fst input.snd.snd.fst input.snd.snd.snd ⟩
 
 def receiveAuthenticated.reachability: ReachabilityConfig where
   Input := Participant × Nat
@@ -548,14 +564,14 @@ theorem sendAuthenticatedAttacker.preservesReachability
   [BaseAttackerKnowledge] [AttackerKnowledge]
   (config : ReachabilityConfig)
   [ReachabilityConfig.Has reachability config]
-  (sender receiver : Participant) (msg : Bytes)
-  : (sendAuthenticatedAttacker sender receiver msg).PreservesReachability config (fun tr => participantCompromised tr sender ∧ msg.AttackerKnows tr) (fun i tr => authenticatedMessageSentAt tr sender receiver msg i) := by
+  (sender receiver : Participant) (msg : Bytes) (comp_handle: Nat)
+  : (sendAuthenticatedAttacker sender receiver msg comp_handle).PreservesReachability config (fun tr => msg.AttackerKnows tr ∧ participantCompromisedAt tr sender comp_handle) (fun i tr => authenticatedMessageSentAt tr sender receiver msg i) := by
   intro tr h_reach h_pre
   dsimp only[authenticatedMessageSentAt]
   constructor
-  . have := Traceful.PreservesReachability_base sendAuthenticatedAttacker.reachability config (sender, receiver, msg) tr h_reach (by trivial)
+  . have := Traceful.PreservesReachability_base sendAuthenticatedAttacker.reachability config (sender, receiver, msg, comp_handle) tr h_reach h_pre
     exact this.1
-  . simp only [sendAuthenticatedAttacker, appendEntry, Traceful.run_mk]
+  . simp only [sendAuthenticatedAttacker, appendEntry, Traceful.run_bind, Traceful.run_mk]
     grind[Trace.at?_append]
 
 
@@ -602,9 +618,9 @@ public instance: ReachableImpliesInvariant receiveAuthenticated.reachability whe
 
 public instance: ReachableImpliesInvariant sendAuthenticatedAttacker.reachability where
   pf input := by
-    have ⟨ sender, receiver, payload ⟩ := input
+    have ⟨ sender, receiver, payload, comp_handle ⟩ := input
     apply HoareTriple.mk
-    let pf := (sendAuthenticatedAttacker.proof sender receiver payload).pf
+    let pf := (sendAuthenticatedAttacker.proof sender receiver payload comp_handle).pf
     unfold hoareTriple at *
     unfold sendAuthenticatedAttacker.reachability
     simp

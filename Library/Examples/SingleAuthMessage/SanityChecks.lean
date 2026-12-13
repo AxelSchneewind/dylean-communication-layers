@@ -102,8 +102,8 @@ def msg : Bytes := Literal.literalToBytes "evil message".toByteArray
 
 def compromisedProtocolRun : Traceful Unit := do
   -- attacker prepares msg for bob
-  let _ ← Communication.Authenticated.compromiseParticipant alice
-  let j ← Communication.Authenticated.sendAuthenticatedAttacker alice bob msg
+  let c ← Communication.Authenticated.compromiseParticipant alice
+  let j ← Communication.Authenticated.sendAuthenticatedAttacker alice bob msg c
   let _ ← receive_message alice bob j
   return ()
 
@@ -118,20 +118,16 @@ theorem compromisedProtocolRun_preservesReachability
 
   intro tr reach pre
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Communication.Authenticated.compromiseParticipant.preservesReachability
+  . apply Communication.Authenticated.compromiseParticipant.preservesReachability _ alice
   . assumption
   . assumption
+  intro c tr post tr_inv le
 
-  intro i tr post tr_inv le
-
-  have : Communication.Authenticated.participantCompromised tr alice := by grind
   have : msg.AttackerKnows tr := by apply Literal.attacker_knows_literalToBytes
   apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base Communication.Authenticated.sendAuthenticatedAttacker.reachability _ (alice, bob, msg)
+  . apply Traceful.PreservesReachability_base Communication.Authenticated.sendAuthenticatedAttacker.reachability _ (alice, bob, msg, c)
   . assumption
-  . -- precondition proof
-    unfold Communication.Authenticated.sendAuthenticatedAttacker.reachability
-    grind
+  . refine ⟨this, post⟩
 
   intro j tr post tr_inv le
   apply Traceful.PreservesReachabilityFrom_bind

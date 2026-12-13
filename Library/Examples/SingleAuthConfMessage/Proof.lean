@@ -337,6 +337,7 @@ theorem receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
   [TraceInvariant]
   [TraceInvariant.Has Communication.AuthenticatedConfidential.Compromise.ProofEntryT]
   [TraceInvariant.Has Communication.AuthenticatedConfidential.ProofEntryT]
+  (sender receiver : Participant) (handle: Nat)
   (tr : ProofTrace) (msg: Bytes)
   : tr.Invariant
     → msg.Invariant tr
