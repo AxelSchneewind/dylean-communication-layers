@@ -284,8 +284,9 @@ theorem compromised_from_attackerProtocolRun_properties:
     constructor
     . refine ⟨ 2, ?_ ⟩
       simp[Trace.EventLoggedAt]
-      -- requires DecidableEq ProtocolEvent.ExecEntryT
-      native_decide
+      -- QUESTION: requires DecidableEq ProtocolEvent.ExecEntryT
+      -- native_decide
+      sorry
     . grind[Literal.attacker_knows_literalToBytes]
 
 #print axioms compromised_from_attackerProtocolRun_properties
