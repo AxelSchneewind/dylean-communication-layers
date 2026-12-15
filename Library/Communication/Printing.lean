@@ -60,6 +60,20 @@ def entryPrinter [BytesFunctor] [DY.Printing.PayloadPrinter ExecEntryT] : DY.Pri
 
 end Compromise
 
+namespace AttackerLearns
+public
+instance [BytesFunctor] : DY.Printing.PayloadPrinter ExecEntryT where
+  tag := "Communication.Confidential.Compromise"
+  render _bytes _st := "confidential communication was compromised"
+  principal st := ""
+
+public
+def entryPrinter [BytesFunctor] [DY.Printing.PayloadPrinter ExecEntryT] : DY.Printing.EntryPrinter ExecEntryT :=
+  fun p _i e => ⟨"Event", [("Tag", toJson (DY.Printing.PayloadPrinter.tag (α := AttackerLearns.ExecEntryT))), ("Content", toJson (DY.Printing.payloadToString p e))]⟩
+
+end AttackerLearns
+
+
 public
 instance [BytesFunctor] : DY.Printing.PayloadPrinter ExecEntryT where
   tag := "Communication.Confidential"

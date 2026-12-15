@@ -69,7 +69,9 @@ end AttackerLearns
 
 
 
-variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT] -- [ExecTraceTypes.Has Compromise.ExecEntryT2]
+variable
+  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  -- [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
 
 -- public
 -- def getOptionalEntry
@@ -83,7 +85,8 @@ variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT] -- [ExecTra
 --   )
 
 public
-def compromiseParticipant [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
+def compromiseParticipant
+  [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
   (participant : Participant): Traceful Nat := do
   let r ← appendEntry (Compromise.CommunicationCompromiseEvent.mk participant)
   -- for h_ : i in 0...r do
@@ -99,7 +102,7 @@ def compromiseParticipant [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
 public
 def participantCompromisedAt
   (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
-    := tr.at? i = some (Compromise.CommunicationCompromiseEvent.mk participant)
+    := tr.at? i = some (Compromise.CommunicationCompromiseEvent.mk participant) -- ∧ tr.at? i.succ = some (AttackerLearns.ExecEntryT.mk i)
 
 @[expose]
 public
@@ -115,6 +118,29 @@ theorem participantCompromisedAt_implies_participantCompromised
     participantCompromisedAt tr participant i → participantCompromised tr participant
   := by
     grind[participantCompromised]
+
+public
+theorem participantCompromisedAt_le
+    (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
+  : tr1 ≤ tr2
+    → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
+  := by
+    unfold participantCompromisedAt
+    grind
+
+grind_pattern [grind_later] participantCompromisedAt_le => tr1 ≤ tr2, participantCompromisedAt tr1 participant i
+
+public
+theorem participantCompromised_le
+  (tr1 tr2 : ExecTrace) (participant : Participant) :
+    tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
+    := by unfold participantCompromised participantCompromisedAt; grind
+
+grind_pattern [grind_later] participantCompromised_le => tr1 ≤ tr2, participantCompromised tr1 participant
+
+
+
+
 
 end compromise
 
@@ -197,26 +223,6 @@ grind_pattern [grind_later] confidentialMessageSent_le => tr1 ≤ tr2, confident
 variable [ExecTraceTypes.Has Compromise.ExecEntryT]
 omit [BytesFunctor]
 
-public
-theorem participantCompromisedAt_le
-    (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
-  : tr1 ≤ tr2
-    → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
-  := by unfold participantCompromisedAt; grind
-
-grind_pattern [grind_later] participantCompromisedAt_le => tr1 ≤ tr2, participantCompromisedAt tr1 participant i
-
-
-public
-theorem participantCompromised_le
-  (tr1 tr2 : ExecTrace) (participant : Participant) :
-    tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
-    := by unfold participantCompromised participantCompromisedAt; grind
-
-grind_pattern [grind_later] participantCompromised_le => tr1 ≤ tr2, participantCompromised tr1 participant
-
-
-
 
 
 
@@ -259,6 +265,7 @@ public
 def CommunicationLabel
   [ExecTraceTypes]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
+  -- [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
   (participant : Participant) : Label := {
   isCorrupt tr := participantCompromised tr participant
   isCorruptLater tr1 tr2 := participantCompromised_le tr1 tr2 participant
@@ -268,6 +275,7 @@ def CommunicationLabel
 public
 instance
   [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
   [ProofTraceTypes] [BytesInvariants]
   [CommunicationInvariants]
   : SubTraceInvariant ProofEntryT
@@ -316,17 +324,16 @@ instance: ErasableProofEntry ExecEntryT ProofEntryT := ErasableProofEntry.defaul
 public
 instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
 
+@[expose]
 public
 instance
-  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes]  [ProofTraceTypes.Has Compromise.ProofEntryT]
   : SubTraceInvariant ProofEntryT
 where
   invariant tr entry :=
-      -- compromise was added directly prior
-      ∃ comp, (tr.at? entry.compromise_handle : Option Compromise.ExecEntryT) = some comp
+      -- compromise was added previously
+      ∃ (comp: Compromise.ExecEntryT), tr.at? entry.compromise_handle = some comp
 
 end AttackerLearns
 
@@ -340,17 +347,18 @@ section AttackerKnows
 
 -- compromise before message
 public
-def baseAttackerKnowledge [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]: SubBaseAttackerKnowledge ExecEntryT where
+def baseAttackerKnowledge
+  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT] [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
+: SubBaseAttackerKnowledge ExecEntryT where
   attackerKnows tr entry msg := entry.payload = msg ∧ (participantCompromised tr entry.receiver)
 
--- message before compromise
 public
 def Compromise.baseAttackerKnowledge
   [ExecTraceTypes]
   [ExecTraceTypes.Has Confidential.ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
 : SubBaseAttackerKnowledge Compromise.ExecEntryT where
-  attackerKnows tr entry msg := ∃ sender, confidentialMessageSent tr sender entry.participant msg
+  attackerKnows _tr _entry _msg := False -- ∃ sender, confidentialMessageSent tr sender entry.participant msg
 
 -- message before compromise
 public
@@ -359,27 +367,30 @@ def AttackerLearns.baseAttackerKnowledge
   : SubBaseAttackerKnowledge ExecEntryT where
   attackerKnows tr entry msg :=
   ∃ (comp_entry : Compromise.ExecEntryT),
-  (tr.at? entry.compromise_handle : Option Compromise.ExecEntryT) = some comp_entry ∧
-  ∃ sender, confidentialMessageSent tr sender comp_entry.participant msg
+    (tr.at? entry.compromise_handle : Option Compromise.ExecEntryT) = some comp_entry ∧
+    ∃ sender, confidentialMessageSent tr sender comp_entry.participant msg
 
 variable
     [ExecTraceTypes]
     [ExecTraceTypes.Has ExecEntryT]
     [ExecTraceTypes.Has Compromise.ExecEntryT]
+    [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
     [BaseAttackerKnowledge] [AttackerKnowledge]
     [BaseAttackerKnowledge.Has baseAttackerKnowledge]
     [BaseAttackerKnowledge.Has Compromise.baseAttackerKnowledge]
+    [BaseAttackerKnowledge.Has AttackerLearns.baseAttackerKnowledge]
 
--- TODO: check PeristentLocalState
 @[grind .]
 public
 theorem confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (send_time comp_time : Nat)
   : participantCompromisedAt tr receiver comp_time
+    → (comp_time.succ < tr.length ∧ (tr.at? comp_time.succ: Option AttackerLearns.ExecEntryT) = some {compromise_handle:=comp_time})
     → confidentialMessageSentAt tr sender receiver bytes send_time
     → bytes.AttackerKnows tr
   := by
-    intro comp sent
+    intro comp learns sent
+    obtain ⟨ learns_handle_lt, learns ⟩ := learns
     simp[confidentialMessageSentAt] at sent
     simp[participantCompromisedAt] at comp
     have : send_time ≠ comp_time := by
@@ -393,54 +404,55 @@ theorem confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
       unfold Trace.at? at *
       simp only[cle] at comp this
       simp only[sle] at sent this
+      simp at comp sent this
       rw[comp] at this
+      -- cannot directly get contradiction via rewrite as types don't match
       sorry
 
-      --  -- requires that there is no way to project ExecTrace.Entry to both ExecEntryT and Compromise.ExecEntryT
-      --  simp[Trace.at?_eq_some] at sent
-      --  let ⟨h_i_sent, sent⟩ := sent
-      --  simp[Trace.at?_eq_some] at comp
-      --  let ⟨h_i_comp, comp⟩ := comp
-      --  have : (tr.at? send_time : Option ExecEntryT).isSome := by
-      --    sorry
-      --  have : (tr.at? comp_time : Option ExecEntryT).isNone := by
-      --    simp[Trace.at?, h_i_comp, Option.isNone]
-      --    rw[comp]
-      --    sorry
-      --  grind
+    have : send_time ≠ comp_time.succ := by
+      sorry
+
+    let comp_entry : Compromise.ExecEntryT := {participant:=receiver}
 
     apply Bytes.AttackerKnows.prove_from_base
     by_cases (send_time < comp_time)
     . -- message before compromise
-      apply Trace.prove_BaseAttackerKnows Compromise.baseAttackerKnowledge tr
-      . exact comp
-      . simp[Compromise.baseAttackerKnowledge, confidentialMessageSentAt]
+      apply Trace.prove_BaseAttackerKnows AttackerLearns.baseAttackerKnowledge tr
+      . exact learns
+      . simp[AttackerLearns.baseAttackerKnowledge, confidentialMessageSentAt]
+        refine ⟨ comp_entry, ?_ ⟩
+        constructor
+        . grind
         refine ⟨sender, send_time, ?_⟩
         have : tr.prefix send_time ≤ tr.prefix comp_time := by grind
         have : send_time ≤ (tr.prefix comp_time).length := by grind
         grind[Trace.at?_le']
     . -- compromise before message
+      have : comp_time < send_time := by grind
+      have : comp_time.succ < send_time := by grind
       apply Trace.prove_BaseAttackerKnows baseAttackerKnowledge tr
       . exact sent
       . simp[baseAttackerKnowledge, participantCompromised, participantCompromisedAt]
         refine ⟨comp_time, ?_⟩
-        grind[Trace.EventLoggedAt_le']
+        grind[Trace.EventLoggedAt_le',Trace.at?_le]
 
 
 @[grind .]
 public
 theorem confidentialMessageSent_participantCompromised_implies_attackerKnows
     (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
-  : participantCompromised tr receiver
+  : (∃ comp_time, participantCompromisedAt tr receiver comp_time
+    ∧ (comp_time.succ < tr.length ∧ (tr.at? comp_time.succ: Option AttackerLearns.ExecEntryT) = some {compromise_handle:=comp_time}))
     → confidentialMessageSent tr sender receiver bytes
     → bytes.AttackerKnows tr
   := by
     intro comp sent
+    obtain ⟨comp_time, comp, learns⟩ := comp
     simp[confidentialMessageSent] at sent
     obtain ⟨send_time, sent⟩ := sent
-    obtain ⟨comp_time, comp⟩ := comp
     apply confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
     exact comp
+    exact learns
     exact sent
 
 -- if attacker learns bytes from entry,
@@ -448,19 +460,20 @@ theorem confidentialMessageSent_participantCompromised_implies_attackerKnows
 public
 instance baseAttackerKnowledgeTheorem
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
-  [CommunicationInvariants]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
   [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [ProofTraceTypes.Has AttackerLearns.ProofEntryT]
+  [CommunicationInvariants]
   [TraceInvariant.Has ProofEntryT]:
   SubBaseAttackerKnowledgeTheorem ProofEntryT baseAttackerKnowledge
 where
   pf trBefore entry b := by
     intro invBefore attackerKnows
-    simp [SubTraceInvariant.invariant] at invBefore
-    simp [baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
+    dsimp only[SubTraceInvariant.invariant] at invBefore
+    simp[baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
     let ⟨ b_eq_entry, comp ⟩ := attackerKnows
     unfold Bytes.Publishable
     constructor
@@ -494,48 +507,7 @@ where
     intro invBefore attackerKnows
     simp [SubTraceInvariant.invariant] at invBefore
     simp [baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
-    let ⟨ sender, i, sent ⟩ := attackerKnows
-
-    let send_entry : Confidential.ExecEntryT := {sender, receiver:=entry.participant, payload:=b}
-    let send_entry_at : trBefore.at? i = some send_entry := by
-      simp[confidentialMessageSentAt] at sent
-      simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase] at sent
-      simp[Trace.at?_eq_some]
-      grind
-
-    let trp := (trBefore.append entry)
-    let tr := (trBefore.erase.append entry)
-    have : trBefore ≤ trp := by grind[Trace.append_le]
-
-    have : trp.erase = tr := by
-      unfold trp tr
-      rw[Trace.erase_append]
-      simp[ErasableProofEntry.erase]
-
-    have : participantCompromised tr entry.participant := by
-      have : tr.at? trBefore.length = some entry := by
-        grind[Trace.at?_append]
-      simp[participantCompromised, participantCompromisedAt]
-      refine ⟨trBefore.length, ?_⟩
-      subst tr
-      grind[CommunicationCompromiseEvent]
-
-    -- QUESTION: can only prove this (hopefully)
-    have : b.Publishable trp := by
-      unfold Bytes.Publishable
-      constructor
-      . -- QUESTION: how to get invariant
-        sorry
-      . unfold Label.canFlow
-        intro tr h_le _
-        have : (CommunicationLabel entry.participant).isCorrupt tr := by grind[CommunicationLabel]
-        have : (send_entry.payload.label trBefore).canFlow (CommunicationLabel send_entry.receiver) tr := by sorry
-        have : (send_entry.payload.label trBefore).isCorrupt tr := by sorry
-        have : b = send_entry.payload := by grind
-        rw [this]
-        have := Label.isCorruptLater (send_entry.payload.label trp) trBefore.erase trp.erase (by grind) (by sorry)
-        grind
-    sorry
+    done
 
 public
 instance AttackerLearns.baseAttackerKnowledgeTheorem
@@ -636,6 +608,7 @@ variable
   [CommunicationInvariants]
   [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
   [ProofTraceTypes.Has ProofEntryT]
   [TraceInvariant.Has ProofEntryT]
 

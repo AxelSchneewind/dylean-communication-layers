@@ -21,11 +21,12 @@ class HasProofTrace extends HasExecTrace where
   [traceProof0: ProofTraceTypes.Has Network.ProofEntryT]
   [traceProof1: ProofTraceTypes.Has Communication.Confidential.ProofEntryT]
   [traceProof2: ProofTraceTypes.Has Communication.Confidential.Compromise.ProofEntryT]
-  [traceProof3: ProofTraceTypes.Has Random.ProofEntryT]
-  [traceProof4: ProofTraceTypes.Has (ProtocolEvent.ProofEntryT single_message_send_event)]
-  [traceProof5: ProofTraceTypes.Has (ProtocolEvent.ProofEntryT single_message_receive_event)]
-  [traceProof6: ProofTraceTypes.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_send_state)]
-  [traceProof7: ProofTraceTypes.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_receive_state)]
+  [traceProof3: ProofTraceTypes.Has Communication.Confidential.AttackerLearns.ProofEntryT]
+  [traceProof4: ProofTraceTypes.Has Random.ProofEntryT]
+  [traceProof5: ProofTraceTypes.Has (ProtocolEvent.ProofEntryT single_message_send_event)]
+  [traceProof6: ProofTraceTypes.Has (ProtocolEvent.ProofEntryT single_message_receive_event)]
+  [traceProof7: ProofTraceTypes.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_send_state)]
+  [traceProof8: ProofTraceTypes.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_receive_state)]
 
 attribute [reducible, scoped instance] HasProofTrace.traceProof
 attribute [reducible, scoped instance] HasProofTrace.traceProof0
@@ -36,6 +37,7 @@ attribute [reducible, scoped instance] HasProofTrace.traceProof4
 attribute [reducible, scoped instance] HasProofTrace.traceProof5
 attribute [reducible, scoped instance] HasProofTrace.traceProof6
 attribute [reducible, scoped instance] HasProofTrace.traceProof7
+attribute [reducible, scoped instance] HasProofTrace.traceProof8
 
 end ProofTraceConfig
 
@@ -239,11 +241,12 @@ class HasTraceInvariant extends HasBytesInvariants where
   [traceInv0: TraceInvariant.Has Network.ProofEntryT]
   [traceInv1: TraceInvariant.Has Communication.Confidential.ProofEntryT]
   [traceInv2: TraceInvariant.Has Communication.Confidential.Compromise.ProofEntryT]
-  [traceInv3: TraceInvariant.Has Random.ProofEntryT]
-  [traceInv4: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_send_event)]
-  [traceInv5: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_receive_event)]
-  [traceInv6: TraceInvariant.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_send_state)]
-  [traceInv7: TraceInvariant.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_receive_state)]
+  [traceInv3: TraceInvariant.Has Communication.Confidential.AttackerLearns.ProofEntryT]
+  [traceInv4: TraceInvariant.Has Random.ProofEntryT]
+  [traceInv5: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_send_event)]
+  [traceInv6: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_receive_event)]
+  [traceInv7: TraceInvariant.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_send_state)]
+  [traceInv8: TraceInvariant.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_receive_state)]
   [attBaseThm: BaseAttackerKnowledgeTheorem]
   [attThm: AttackerKnowledgeTheorem]
 
@@ -256,6 +259,7 @@ attribute [           scoped instance] HasTraceInvariant.traceInv4
 attribute [           scoped instance] HasTraceInvariant.traceInv5
 attribute [           scoped instance] HasTraceInvariant.traceInv6
 attribute [           scoped instance] HasTraceInvariant.traceInv7
+attribute [           scoped instance] HasTraceInvariant.traceInv8
 attribute [           scoped instance] HasTraceInvariant.attBaseThm
 attribute [           scoped instance] HasTraceInvariant.attThm
 

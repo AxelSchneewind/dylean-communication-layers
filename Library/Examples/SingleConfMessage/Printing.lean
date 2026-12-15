@@ -54,6 +54,7 @@ from
   Network,
   Communication.Confidential,
   Communication.Confidential.Compromise,
+  Communication.Confidential.AttackerLearns,
   Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,

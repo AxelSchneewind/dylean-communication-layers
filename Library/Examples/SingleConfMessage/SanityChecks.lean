@@ -213,6 +213,7 @@ theorem compromisedProtocolRun_properties:
     have : bytes.AttackerKnows tr := by
       apply Communication.Confidential.confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
       . assumption
+      . native_decide
       . assumption
     grind
     done
@@ -324,6 +325,7 @@ theorem compromised_after_sendProtocolRun_properties:
     have : bytes.AttackerKnows tr := by
       apply Communication.Confidential.confidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
       . assumption
+      . native_decide
       . assumption
     grind
     done

@@ -49,14 +49,15 @@ instance /-[Repr Communication.ExecEntryT]-/ : Repr ExecTrace.Entry where
     -- how to used the (Repr ExecEntryT)-Instance from communication here?
     | ⟨ 1, e ⟩ => "communication (" ++ e.sender ++ " → " ++ e.receiver ++ "): " ++ (repr e.payload)
     | ⟨ 2, c ⟩ => "compromised " ++ repr c.participant
-    | ⟨ 3, r ⟩ => "random: " ++ (repr r.length) ++ "B sampled"
-    | ⟨ 4, {ev} ⟩ => "send event " ++ ev.sender ++ ": " ++ (repr ev.msg.payload)
-    | ⟨ 5, {ev} ⟩ => "recv event " ++ ev.receiver ++ ": " ++ (repr ev.msg.payload)
-    | ⟨ 6, st ⟩ => "send_state " ++
+    | ⟨ 3, l ⟩ => "attacker learns from compromised communication"
+    | ⟨ 4, r ⟩ => "random: " ++ (repr r.length) ++ "B sampled"
+    | ⟨ 5, {ev} ⟩ => "send event " ++ ev.sender ++ ": " ++ (repr ev.msg.payload)
+    | ⟨ 6, {ev} ⟩ => "recv event " ++ ev.receiver ++ ": " ++ (repr ev.msg.payload)
+    | ⟨ 7, st ⟩ => "send_state " ++
         match st with
         | ⟨ 0, ⟨ 0, {st} ⟩  ⟩ => st.participant ++ ": " ++ (repr st.state.msg.payload) ++ " to " ++ st.state.receiver
         | ⟨ 1, ⟨ 0, ⟨ 0, {ev:={state}} ⟩  ⟩  ⟩ => "corrupted " ++ state.participant ++ ": " ++ (repr state.state.msg.payload) ++ " to " ++ state.state.receiver
-    | ⟨ 7, st ⟩ => "receive_state " ++
+    | ⟨ 8, st ⟩ => "receive_state " ++
         match st with
         | ⟨ 0, ⟨ 0, {st} ⟩  ⟩ => st.participant ++ ": " ++ (repr st.state.msg.payload)
         | ⟨ 1, ⟨ 0, ⟨ 0, {ev:={state}} ⟩  ⟩  ⟩ => "corrupted " ++ state.participant ++ ": " ++ (repr state.state.msg.payload)
@@ -83,6 +84,7 @@ from
   Network,
   Communication.Confidential,
   Communication.Confidential.Compromise,
+  Communication.Confidential.AttackerLearns,
   Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
@@ -105,6 +107,7 @@ from
   Network,
   Communication.Confidential,
   Communication.Confidential.Compromise,
+  Communication.Confidential.AttackerLearns,
   Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
