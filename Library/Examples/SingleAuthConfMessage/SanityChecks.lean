@@ -12,6 +12,7 @@ import all Library.Communication.AuthenticatedConfidential
 public meta import Library.Examples.SingleAuthConfMessage.Printing
 
 import all DY.Actions.ProtocolEvent
+import all DyleanExtensions.Actions.ProtocolEvent
 
 import all DY.Bytes.AttackerKnowledge
 import all DY.Misc.Fixpoint
@@ -284,9 +285,7 @@ theorem compromised_from_attackerProtocolRun_properties:
     constructor
     . refine ⟨ 2, ?_ ⟩
       simp[Trace.EventLoggedAt]
-      -- QUESTION: requires DecidableEq ProtocolEvent.ExecEntryT
-      -- native_decide
-      sorry
+      native_decide
     . grind[Literal.attacker_knows_literalToBytes]
 
 #print axioms compromised_from_attackerProtocolRun_properties

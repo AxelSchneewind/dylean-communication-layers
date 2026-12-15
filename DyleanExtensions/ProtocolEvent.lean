@@ -11,13 +11,12 @@ import all DY.Actions.ProtocolEvent
 
 namespace DY.ProtocolEvent
 
-public
-abbrev logEvent.reachability
-  {EventT}
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has (ProtocolEvent.ExecEntryT EventT)]
-  : ReachabilityConfig := ReachabilityConfig.make (fun (x: EventT) => logEvent x)
-
-
+instance
+  (Event : Type)
+  [DecidableEq Event]
+  (a b : ProtocolEvent.ExecEntryT Event)
+: Decidable (Eq a b) where
+  decide := decide (Eq a.ev b.ev)
+  reflects_decide := by grind[ProtocolEvent.ExecEntryT]
 
 end DY.ProtocolEvent
