@@ -71,30 +71,13 @@ end AttackerLearns
 
 variable
   [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
-  -- [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
 
--- public
--- def getOptionalEntry
---   [ExecTraceTypes] {EntryT: Type} [ExecTraceTypes.Has EntryT]
---   (timestamp: Nat)
---   : Traceful (Option EntryT)
--- :=
---   Traceful.mk (fun tr =>
---     let result := tr.at? timestamp
---     (some result, ⟨ tr, by grind ⟩ )
---   )
-
+-- alternative: iterate through trace and put all messages sent to this participant publicly onto Network.
 public
 def compromiseParticipant
   [ExecTraceTypes.Has AttackerLearns.ExecEntryT]
   (participant : Participant): Traceful Nat := do
   let r ← appendEntry (Compromise.CommunicationCompromiseEvent.mk participant)
-  -- for h_ : i in 0...r do
-  --   let entry : Option Confidential.ExecEntryT ← getOptionalEntry i
-  --   -- PersistentGlobalState implements compromise by putting state onto Network.
-  --   -- Here, add entries to trace again, in order for the baseAttackerKnowledge to be updated.
-  --   if h : entry.isSome then
-  --     let _ ← appendEntry (entry.get (by assumption))
   let _ ← appendEntry ({compromise_handle:=r} : AttackerLearns.ExecEntryT)
   return r
 
