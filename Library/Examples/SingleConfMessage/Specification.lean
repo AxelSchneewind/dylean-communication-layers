@@ -16,8 +16,6 @@ namespace DY.Example.SingleConfMessage
 open DY.Comparse
 
 
--- taken from Examples.ACME.Specification, TODO check if/what neccessary
--- Future work: the following section is boilerplate that could be meta-programmed
 public section ExecBytesConfig
 
 class HasExecBytes where
@@ -57,31 +55,31 @@ variable [HasExecBytes]
 public
 structure single_message [BytesFunctor] where
   payload:Bytes
-deriving DecidableEq
+  deriving DecidableEq
 
 public
 structure single_message_send_state where
   receiver : Participant
   msg : single_message
-deriving DecidableEq
+  deriving DecidableEq
 
 public
 structure single_message_receive_state where
   msg : single_message
-deriving DecidableEq
+  deriving DecidableEq
 
 public
 structure single_message_send_event where
   sender : Participant
   receiver : Participant
   msg : single_message
-deriving DecidableEq
+  deriving DecidableEq
 
 public
 structure single_message_receive_event where
   receiver : Participant
   msg : single_message
-deriving DecidableEq
+  deriving DecidableEq
 
 end Structures
 
