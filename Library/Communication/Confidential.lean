@@ -14,7 +14,7 @@ import all DY.Actions.ProtocolEvent
 public import DyleanExtensions.Trace.Basic
 public import DyleanExtensions.Trace.Reachability
 public import DyleanExtensions.Manipulation
-public import DyleanExtensions.ProtocolEvent
+public import DyleanExtensions.Actions.ProtocolEvent
 
 namespace DY.Communication.Confidential
 
@@ -307,7 +307,6 @@ instance: ErasableProofEntry ExecEntryT ProofEntryT := ErasableProofEntry.defaul
 public
 instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
 
-@[expose]
 public
 instance
   [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Compromise.ExecEntryT]

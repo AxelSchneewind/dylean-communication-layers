@@ -10,7 +10,7 @@ import all DY.Trace.Manipulation
 public import DyleanExtensions.Trace.Basic
 public import DyleanExtensions.Trace.Reachability
 public import DyleanExtensions.Manipulation
-public import DyleanExtensions.ProtocolEvent
+public import DyleanExtensions.Actions.ProtocolEvent
 
 namespace DY.Communication.Authenticated
 
