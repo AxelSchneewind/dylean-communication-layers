@@ -20,6 +20,64 @@ public import DY.Trace.Reachability
 
 namespace DY
 
+public
+def getEntry?
+  [ExecTraceTypes] {EntryT: Type} [ExecTraceTypes.Has EntryT]
+  (timestamp: Nat)
+  : Traceful (Option EntryT)
+:=
+  Traceful.mk (fun tr =>
+    let result : Option EntryT := tr.at? timestamp
+    -- always outputs an Optional (Optional ...), i.e. does not fail
+    (some result, ⟨ tr, by grind ⟩ )
+  )
+
+@[instance]
+public
+theorem getEntry?.proof
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  {ExecEntryT ProofEntryT: Type}
+  [ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT]
+  [ErasableProofEntry ExecEntryT ProofEntryT]
+  [SubTraceInvariant ProofEntryT]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT]
+  [TraceInvariant.Has ProofEntryT]
+  (timestamp: Nat)
+  : HoareTriple
+    (getEntry? timestamp: Traceful (Option ExecEntryT))
+    (fun _ => True)
+    (fun entry tr =>
+      (entry.map
+      ( fun x =>
+        (∃ proofEntry: ProofEntryT,
+        x = ErasableProofEntry.erase proofEntry ∧
+        SubTraceInvariant.invariant (tr.prefix timestamp) proofEntry ∧
+        tr.at? timestamp = some proofEntry)
+      )).getD True
+    )
+:= by
+  apply HoareTriple.mk
+  simp only [hoareTriple, wp, getEntry?, Traceful.run_mk]
+  intro trProof h_pre h_inv
+  exists trProof
+  simp only [h_inv, Trace.le_refl, and_true]
+  cases h: (trProof.at? timestamp: Option ProofEntryT)
+  · simp_all [ProofTrace.Entry.at?_eq_none_erase]
+  rename_i proofEntry
+  simp
+  have := ProofTrace.Entry.at?_eq_some_erase trProof timestamp proofEntry h
+  simp[this]
+  rewrite [← TraceInvariant.Has.inv_commutes]
+  grind [Trace.at?_eq_some, Trace.invariant_at]
+
+
+
+
+
+
+
+
 -- there is a getEntry.proof already, so we have to define a new getEntry function
 public
 def getEntryExtended
