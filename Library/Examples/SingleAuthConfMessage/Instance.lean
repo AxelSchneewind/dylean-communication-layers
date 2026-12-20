@@ -24,7 +24,6 @@ from
   Network,
   Communication.AuthenticatedConfidential,
   Communication.AuthenticatedConfidential.Compromise,
-  Communication.AuthenticatedConfidential.AttackerLearns,
   Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
@@ -86,7 +85,6 @@ from
   Network,
   Communication.AuthenticatedConfidential,
   Communication.AuthenticatedConfidential.Compromise,
-  Communication.AuthenticatedConfidential.AttackerLearns,
   Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
@@ -109,12 +107,12 @@ from
   Network,
   Communication.AuthenticatedConfidential,
   Communication.AuthenticatedConfidential.Compromise,
-  Communication.AuthenticatedConfidential.AttackerLearns,
   Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
   PersistentLocalState.CompromisableState single_message_send_state,
   PersistentLocalState.CompromisableState single_message_receive_state
+
 
 #combine +toplevel into SubAttackerKnowledgeTheorem from
   Random,

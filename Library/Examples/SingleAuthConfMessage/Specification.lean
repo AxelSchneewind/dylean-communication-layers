@@ -166,12 +166,11 @@ class HasExecTrace extends HasExecBytes where
   [traceExec0: ExecTraceTypes.Has Network.ExecEntryT]
   [traceExec1: ExecTraceTypes.Has Communication.AuthenticatedConfidential.ExecEntryT]
   [traceExec2: ExecTraceTypes.Has Communication.AuthenticatedConfidential.Compromise.ExecEntryT]
-  [traceExec3: ExecTraceTypes.Has Communication.AuthenticatedConfidential.AttackerLearns.ExecEntryT]
-  [traceExec4: ExecTraceTypes.Has Random.ExecEntryT]
-  [traceExec5: ExecTraceTypes.Has (ProtocolEvent.ExecEntryT single_message_send_event)]
-  [traceExec6: ExecTraceTypes.Has (ProtocolEvent.ExecEntryT single_message_receive_event)]
-  [traceExec7: ExecTraceTypes.Has (PersistentLocalState.CompromisableState.ExecEntryT single_message_send_state)]
-  [traceExec8: ExecTraceTypes.Has (PersistentLocalState.CompromisableState.ExecEntryT single_message_receive_state)]
+  [traceExec3: ExecTraceTypes.Has Random.ExecEntryT]
+  [traceExec4: ExecTraceTypes.Has (ProtocolEvent.ExecEntryT single_message_send_event)]
+  [traceExec5: ExecTraceTypes.Has (ProtocolEvent.ExecEntryT single_message_receive_event)]
+  [traceExec6: ExecTraceTypes.Has (PersistentLocalState.CompromisableState.ExecEntryT single_message_send_state)]
+  [traceExec7: ExecTraceTypes.Has (PersistentLocalState.CompromisableState.ExecEntryT single_message_receive_state)]
   [attBase: BaseAttackerKnowledge]
 
 attribute [reducible, scoped instance] HasExecTrace.traceExec
@@ -183,7 +182,6 @@ attribute [reducible, scoped instance] HasExecTrace.traceExec4
 attribute [reducible, scoped instance] HasExecTrace.traceExec5
 attribute [reducible, scoped instance] HasExecTrace.traceExec6
 attribute [reducible, scoped instance] HasExecTrace.traceExec7
-attribute [reducible, scoped instance] HasExecTrace.traceExec8
 attribute [reducible, scoped instance] HasExecTrace.attBase
 
 end ExecTraceConfig

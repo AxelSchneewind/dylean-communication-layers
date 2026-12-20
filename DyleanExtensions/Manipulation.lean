@@ -90,6 +90,43 @@ def getEntryExtended
     (result, ⟨ tr, by grind ⟩ )
   )
 
+@[expose, grind, simp]
+public def getEntryExtended.post
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  {ExecEntryT ProofEntryT: Type}
+  [ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT]
+  [ErasableProofEntry ExecEntryT ProofEntryT]
+  [SubTraceInvariant ProofEntryT]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT]
+  (timestamp : Nat)
+  (entry : ExecEntryT) (tr : ProofTrace) : Prop
+:=
+      ∃ proofEntry: ProofEntryT,
+      entry = ErasableProofEntry.erase proofEntry ∧
+      SubTraceInvariant.invariant (tr.prefix timestamp) proofEntry ∧
+      tr.at? timestamp = some proofEntry
+
+public theorem getEntryExtended.post_le
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  {ExecEntryT : Type}
+  [ExecEntryAssociatedWithProofEntry ExecEntryT ExecEntryT]
+  [ErasableProofEntry ExecEntryT ExecEntryT]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ProofTraceTypes.Has ExecEntryT]
+  [SubTraceInvariant ExecEntryT]
+  [TraceInvariant.Has ExecEntryT]
+  (tr1 tr2 : ProofTrace)
+  (timestamp : Nat) (entry : ExecEntryT)
+  : tr1 ≤ tr2
+  → getEntryExtended.post timestamp entry tr1
+  → getEntryExtended.post timestamp entry tr2
+  := by
+    grind
+
+grind_pattern [grind_later] getEntryExtended.post_le =>
+tr1 ≤ tr2, getEntryExtended.post timestamp entry tr1
+
 @[instance]
 public
 theorem getEntryExtended.proof
@@ -105,12 +142,7 @@ theorem getEntryExtended.proof
   : HoareTriple
     (getEntryExtended timestamp: Traceful ExecEntryT)
     (fun _ => True)
-    (fun entry tr =>
-      ∃ proofEntry: ProofEntryT,
-      entry = ErasableProofEntry.erase proofEntry ∧
-      SubTraceInvariant.invariant (tr.prefix timestamp) proofEntry ∧
-      tr.at? timestamp = some proofEntry
-    )
+    (fun entry tr => getEntryExtended.post timestamp entry tr)
 := by
   apply HoareTriple.mk
   simp only [hoareTriple, wp, getEntryExtended, Traceful.run_mk]
@@ -142,5 +174,6 @@ theorem getEntryExtended.preservesReachability
       exact h_reach
     . grind[Trace.at?_append]
     done
+
 
 end DY
