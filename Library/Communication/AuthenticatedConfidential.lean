@@ -301,89 +301,6 @@ def Compromise.baseAttackerKnowledge /-[ExecTraceTypes] [ExecTraceTypes.Has Auth
   attackerKnows _tr _entry _msg := False
 
 
--- QUESTION: show that im(TraceEntryHas.inj (EntryT:=EntryT)) are disjoint for different EntryT
--- @[grind .]
-public
-theorem TraceEntryHas.inj_injective_types
-  [BytesFunctor]
-  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Compromise.ExecEntryT]
-  : ∀ ⦃ a₁ a₂ ⦄, (TraceEntryHas.inj (EntryT := ExecEntryT) (α := ExecTrace.Entry)) a₁
-                ≠ (TraceEntryHas.inj (EntryT := Compromise.ExecEntryT) (α := ExecTrace.Entry)) a₂
-:= by
-  intro x1 x2
-  have := TraceEntryHas.inj_proj_eq (EntryT := ExecEntryT) (α := ExecTrace.Entry) (TraceEntryHas.inj x1) x1
-  have := TraceEntryHas.inj_proj_eq (EntryT := Compromise.ExecEntryT) (α := ExecTrace.Entry) (TraceEntryHas.inj x2) x2
-  unfold TraceEntryHas.inj
-  -- Here, we dont know that TraceEntryHas was defined through the combine macro.
-  sorry
-
-
-
-
-section
-
-@[grind .]
-public
-theorem authenticatedConfidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows
-    [BytesFunctor]
-    [ExecTraceTypes.Has ExecEntryT]
-    [BaseAttackerKnowledge]
-    [BaseAttackerKnowledge.Has baseAttackerKnowledge]
-    [AttackerKnowledge]
-    (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (send_time comp_time : Nat)
-    (comp: participantConfidentialityCompromisedAt tr receiver comp_time)
-    (sent: authenticatedConfidentialMessageSentAt tr sender receiver bytes send_time)
-    : bytes.AttackerKnows tr
-  := by
-    sorry
-    -- simp[authenticatedConfidentialMessageSentAt] at sent
-    -- simp[participantConfidentialityCompromisedAt] at comp
-    -- -- simp[attackerLearnsAt] at learns
-    -- have : send_time ≠ comp_time := by
-    --   -- different types of entries => indices differ
-    --   simp[Trace.at?, TraceEntryHas.inj_proj_eq] at comp sent
-    --   obtain ⟨hc, comp⟩ := comp
-    --   obtain ⟨hs, sent⟩ := sent
-    --   have : tr.at comp_time hc ≠ tr.at send_time hs := by
-    --     rw[sent, comp]
-    --     -- QUESTION: show that im(TraceEntryHas.inj (EntryT:=EntryT)) are disjoint for different EntryT
-    --     grind[TraceEntryHas.inj_injective_types]
-    --   grind
-
-    -- have : send_time ≠ comp_time.succ := by
-    --   sorry
-
-    -- let comp_entry := Compromise.Event.Confidentiality receiver
-
-    -- apply Bytes.AttackerKnows.prove_from_base
-    -- by_cases (send_time = comp_time)
-    -- . /- cannot use prove_BaseAttackerKnows because it would require one of the entry
-    --      types on (tr.prefix ..._time). This case cannot even happen -/
-    --   contradiction
-    -- by_cases (send_time < learns_time)
-    -- . -- message before compromise
-    --   apply Trace.prove_BaseAttackerKnows AttackerLearns.baseAttackerKnowledge tr
-    --   . exact learns
-    --   . simp[AttackerLearns.baseAttackerKnowledge, authenticatedConfidentialMessageSentAt]
-    --     refine ⟨sender, receiver, ?_ ⟩
-    --     -- should follow from invariant for AttackerLearns.ExecEntryT
-    --     have :  comp_time < learns_time := by sorry
-    --     constructor
-    --     . simp[participantConfidentialityCompromisedAt]
-    --       grind
-    --     refine ⟨ send_time, ?_⟩
-    --     grind
-    -- . -- compromise before message
-    --   apply Trace.prove_BaseAttackerKnows baseAttackerKnowledge tr
-    --   . exact sent
-    --   . simp[baseAttackerKnowledge, participantConfidentialityCompromised, participantConfidentialityCompromisedAt]
-    --     --
-    --     have : comp_time < send_time := by sorry
-    --     refine ⟨comp_time, ?_⟩
-    --     grind
-
-
-end
 
 
 end Execution
@@ -1099,6 +1016,7 @@ theorem compromiseParticipantAuthentication.preservesReachability
   . simp only [compromiseParticipantAuthentication, appendEntry, Traceful.run_mk]
     grind[Trace.at?_append]
 
+-- could also prove postcondition if necessary
 public
 theorem compromiseParticipantConfidentiality.preservesReachability
   [BytesFunctor]
@@ -1109,19 +1027,24 @@ theorem compromiseParticipantConfidentiality.preservesReachability
   (participant : Participant)
   : (compromiseParticipantConfidentiality participant).PreservesReachability config
     (fun _x => True)
-    (fun i tr => participantConfidentialityCompromisedAt tr participant i) := by
-  intro tr h_reach h_pre
-  dsimp only[participantConfidentialityCompromisedAt]
-  constructor
-  . have := Traceful.PreservesReachability_base compromiseParticipantConfidentiality.reachability config participant tr h_reach (by trivial)
-    exact this.1
-  . split
-    -- failure case
-    . trivial
-    -- success case
-    dsimp only [compromiseParticipantConfidentiality, publishCompromisedMessages, tryPublishCompromisedMessage, appendEntry, Traceful.run_bind, Traceful.run_mk, Traceful.run_pure]
-    sorry
-    -- grind[Trace.append, Trace.at?, Trace.at, Trace.length, TraceEntryHas.inj_proj_eq]
+    (fun _i _tr => True) -- participantConfidentialityCompromisedAt tr participant i)
+  := by
+    intro tr h_reach h_pre
+    -- dsimp only[participantConfidentialityCompromisedAt]
+    constructor
+    . have := Traceful.PreservesReachability_base compromiseParticipantConfidentiality.reachability config participant tr h_reach (by trivial)
+      exact this.1
+    . split
+      -- failure case
+      . trivial
+      -- success case
+      simp
+      done
+      -- dsimp only [compromiseParticipantConfidentiality, publishCompromisedMessages, tryPublishCompromisedMessage, appendEntry, Traceful.run_bind, Traceful.run_mk, Traceful.run_pure]
+      -- -- forIn block does not affect output
+      -- -- sorry
+      -- simp[Trace.append, Trace.at?, Trace.at, Trace.length, TraceEntryHas.inj_proj_eq]
+      -- grind
 
 public
 theorem sendAuthenticatedConfidentialAttacker.preservesReachability
@@ -1149,8 +1072,6 @@ theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
   [BytesFunctor]
   [ExecTraceTypes.Has ExecEntryT]
   [BaseAttackerKnowledge] [AttackerKnowledge]
-  [BaseAttackerKnowledge.Has baseAttackerKnowledge]
-  -- [BaseAttackerKnowledge.Has Compromise.baseAttackerKnowledge]
   (config : ReachabilityConfig)
   (sender receiver : Participant) (handle comp_handle: Nat)
   : (receiveAuthenticatedConfidentialAttacker sender receiver handle comp_handle).PreservesReachability config

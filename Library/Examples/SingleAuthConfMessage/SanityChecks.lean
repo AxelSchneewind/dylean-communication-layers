@@ -92,8 +92,7 @@ theorem honestProtocolRun_properties:
     refine ⟨ ?_, ?_, ?_ ⟩
     native_decide
     native_decide
-    unfold Bytes.AttackerKnows
-    let f := Fixpoint.mkLeastFixpoint (Bytes.AttackerKnows.attackerKnowledge tr).pred
+    simp[Bytes.AttackerKnows]
     sorry
     --grind
 
@@ -115,7 +114,7 @@ def compromisedProtocolRun : Traceful Bytes := do
   return msg'
 
 def compromised_trace := (compromisedProtocolRun.run Trace.empty).snd.val
-#eval traceToStr compromised_trace
+#eval compromised_trace
 
 #guard (compromisedProtocolRun.run Trace.empty).fst.isSome
 
@@ -182,11 +181,12 @@ theorem compromisedProtocolRun_properties:
     . simp[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
       native_decide
     . let bytes := (compromisedProtocolRun.run Trace.empty).fst.get (by native_decide)
-      apply Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt_participantCompromisedAt_implies_attackerKnows tr alice bob bytes 3 4
-      . simp[Communication.AuthenticatedConfidential.participantConfidentialityCompromisedAt]
-        native_decide
-      . simp[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
-        native_decide
+      -- bytes were put onto network
+      apply Trace.MessageSentAt_implies_AttackerKnows _ _ 5
+      -- QUESTION: cannot native_decide on MessageSentAt
+      -- rw[Trace.MessageSentAt]
+      -- native_decide
+      sorry
 
 
     done
