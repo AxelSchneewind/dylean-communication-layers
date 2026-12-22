@@ -103,9 +103,10 @@ end honest
 
 
 
-section compromised
+section compromisedConfidentiality
 
-def compromisedProtocolRun : Traceful Bytes := do
+-- send -> compromise -> receive
+def compromisedConfidentialityProtocolRun : Traceful Bytes := do
   let i ← prepare_message alice bob
   let j ← send_message alice bob i
   let c ← Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality bob
@@ -113,15 +114,15 @@ def compromisedProtocolRun : Traceful Bytes := do
   let _ ← receive_message alice bob j
   return msg'
 
-def compromised_trace := (compromisedProtocolRun.run Trace.empty).snd.val
-#eval compromised_trace
+def compromisedConfidentiality_trace := (compromisedConfidentialityProtocolRun.run Trace.empty).snd.val
+#eval compromisedConfidentiality_trace
 
-#guard (compromisedProtocolRun.run Trace.empty).fst.isSome
+#guard (compromisedConfidentialityProtocolRun.run Trace.empty).fst.isSome
 
-theorem compromisedProtocolRun_preservesReachability
-  : compromisedProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
+theorem compromisedConfidentialityProtocolRun_preservesReachability
+  : compromisedConfidentialityProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
 := by
-  unfold compromisedProtocolRun
+  unfold compromisedConfidentialityProtocolRun
   intro tr tr_inv _
 
   -- prepare_message
@@ -165,9 +166,9 @@ theorem compromisedProtocolRun_preservesReachability
   . trivial
   done
 
-theorem compromisedProtocolRun_properties:
-  let tr := (compromisedProtocolRun.run Trace.empty).snd.val
-  let bytes := (compromisedProtocolRun.run Trace.empty).fst.get (by native_decide)
+theorem compromisedConfidentialityProtocolRun_properties:
+  let tr := (compromisedConfidentialityProtocolRun.run Trace.empty).snd.val
+  let bytes := (compromisedConfidentialityProtocolRun.run Trace.empty).fst.get (by native_decide)
   tr.Reachable reachability ∧
   ∃ (tr1 : Nat),
     Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt tr alice bob bytes tr1
@@ -175,12 +176,12 @@ theorem compromisedProtocolRun_properties:
   := by
     intro tr
     refine ⟨ ?_, ?_ ⟩
-    . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
+    . apply Traceful.PreservesReachability_to_Reachable compromisedConfidentialityProtocolRun_preservesReachability
       grind
     refine ⟨ 3, ?_, ?_ ⟩
     . simp[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
       native_decide
-    . let bytes := (compromisedProtocolRun.run Trace.empty).fst.get (by native_decide)
+    . let bytes := (compromisedConfidentialityProtocolRun.run Trace.empty).fst.get (by native_decide)
       -- bytes were put onto network
       apply Trace.MessageSentAt_implies_AttackerKnows _ _ 5
       -- QUESTION: cannot native_decide on MessageSentAt
@@ -191,9 +192,9 @@ theorem compromisedProtocolRun_properties:
 
     done
 
-#print axioms compromisedProtocolRun_properties
+#print axioms compromisedConfidentialityProtocolRun_properties
 
-end compromised
+end compromisedConfidentiality
 
 
 
