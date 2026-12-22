@@ -23,6 +23,7 @@ section Execution
 
 namespace Compromise
 
+-- use with ProtocolEvent
 public
 inductive Event where
   -- all past and future messages of/to participant affected
@@ -30,6 +31,7 @@ inductive Event where
   | Authentication (participant: Participant)
   -- one specific message affected
   | MessageConfidentiality (participant: Participant) (handle : Nat)
+  -- send then comprmoise then receive
   -- | MessageAuthentication (participant: Participant) (handle : Nat)
   -- cases for individual messages (see PersistentLocalState)
   -- compromise events for forward-secrecy/missing forward-secrecy
@@ -689,7 +691,6 @@ def publishCompromisedMessages.loopInv
 :=
   fun (_, elements) tr =>
       True
-      -- participantConfidentialityCompromisedAt tr.erase participant comp_handle
 
 theorem publishCompromisedMessages.loopInv_le
   [ExecTraceTypes] [ProofTraceTypes]
@@ -1014,11 +1015,7 @@ theorem publishCompromisedMessages.proof
 
     -- pure
     step
-    cases x --<;>
-    . simp[loopInv]
-      done
-    . simp[loopInv]
-      done
+    cases x <;> simp[loopInv]
     done
   done
 
@@ -1114,40 +1111,6 @@ theorem sendAuthenticatedConfidentialAttacker.proof
   grind
 
 
-public
-theorem sendAuthenticatedConfidential.pre_le
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
-  [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
-  (tr1 tr2 : ProofTrace)
-  (sender receiver: Participant)
-  (msg: Bytes)
-  :
-    tr1 ≤ tr2
-    → (msg.Invariant tr1
-        -- has to be ensured by higher layer, mainly concerning message label
-        ∧ (msg.label tr1).canFlow (ConfidentialCommunicationLabel tr1.length) tr1.erase
-        ∧ CommunicationInvariants.authenticatedConfidential tr1 sender receiver msg)
-    → (msg.Invariant tr2
-        -- has to be ensured by higher layer, mainly concerning message label
-        ∧ (msg.label tr2).canFlow (ConfidentialCommunicationLabel tr2.length) tr2.erase
-        ∧ CommunicationInvariants.authenticatedConfidential tr2 sender receiver msg)
-  := by
-    intro le pre
-    refine ⟨ ?_, ?_, ?_ ⟩
-    . grind
-    . sorry
-    . grind[CommunicationInvariants.authenticatedConfidential_later]
-
-grind_pattern [grind_later] sendAuthenticatedConfidential.pre_le =>
-tr1 ≤ tr2, msg.Invariant tr1, (msg.label tr1).canFlow (ConfidentialCommunicationLabel tr1.length) tr1.erase, CommunicationInvariants.authenticatedConfidential tr1 sender receiver msg
-
 
 @[instance]
 public
@@ -1165,9 +1128,9 @@ theorem sendAuthenticatedConfidential.proof
   (msg: Bytes)
   : HoareTriple
     (sendAuthenticatedConfidential sender receiver msg)
-    (fun tr => msg.Invariant tr
+    (fun tr =>
       -- has to be ensured by higher layer, mainly concerning message label
-      ∧ (msg.label tr).canFlow (ConfidentialCommunicationLabel tr.length) tr.erase
+      msg.KnowableBy (ConfidentialCommunicationLabel tr.length) tr
       ∧ CommunicationInvariants.authenticatedConfidential tr sender receiver msg)
     (fun i tr => authenticatedConfidentialMessageSentAt tr.erase sender receiver msg i)
 := by
@@ -1176,6 +1139,12 @@ theorem sendAuthenticatedConfidential.proof
   dsimp only
   -- appendEntry
   let entry : ExecEntryT := ({sender, receiver, payload:=msg}:ExecEntryT)
+
+  -- cannot mark pre non_monotone otherwise
+  unfold hoareTriple
+  intro tr pre inv
+  mark_non_monotone pre
+
   step with ⟨ fun _ => entry ⟩ by
     simp_all [ErasableProofEntry.erase, SubTraceInvariant.invariant]
     grind
