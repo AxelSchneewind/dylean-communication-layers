@@ -25,8 +25,12 @@ namespace Compromise
 
 public
 inductive Event where
+  -- all past and future messages of/to participant affected
   | Confidentiality (participant: Participant)
   | Authentication (participant: Participant)
+  -- one specific message affected
+  | MessageConfidentiality (participant: Participant) (handle : Nat)
+  -- | MessageAuthentication (participant: Participant) (handle : Nat)
   -- cases for individual messages (see PersistentLocalState)
   -- compromise events for forward-secrecy/missing forward-secrecy
   deriving DecidableEq
@@ -36,6 +40,8 @@ public
 def Event.participant (e : Event) := match e with
     | Event.Confidentiality participant => participant
     | Event.Authentication participant => participant
+    | Event.MessageConfidentiality participant _ => participant
+    -- | Event.MessageAuthentication participant _ => participant
 
 public
 abbrev ExecEntryT := Event
@@ -43,10 +49,10 @@ abbrev ExecEntryT := Event
 public
 instance : Repr ExecEntryT where
   reprPrec e _ := match e with
-        | Event.Confidentiality participant =>
-          "compromised authentication of " ++ participant
-        | Event.Authentication participant =>
-          "compromised confidentiality of " ++ participant
+        | Event.Confidentiality participant => "compromised authentication of " ++ participant
+        | Event.Authentication participant => "compromised confidentiality of " ++ participant
+        | Event.MessageConfidentiality participant handle => "compromised confidentiality of message " ++ (repr handle) ++ " to " ++ participant
+        -- | Event.MessageAuthentication participant => "compromised confidentiality of " ++ participant
 
 
 end Compromise
@@ -90,23 +96,58 @@ def participantAuthenticationCompromised
 omit [ExecTraceTypes.Has Compromise.ExecEntryT]
 
 -- if there is a message at the given handle that is compromised by the given compromise event, publish it
+
 public
-def tryPublishCompromisedMessage
+def tryPublishMessage_ParticipantCompromised
   [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Network.ExecEntryT]
-  (compromise_handle message_handle : Nat) : Traceful Unit := do
-    let entry : Compromise.ExecEntryT ← getEntryExtended compromise_handle
-    match entry with
-    | Compromise.Event.Authentication _ => pure ()
-    | Compromise.Event.Confidentiality participant =>
+  (participant : Participant) (message_handle : Nat)  : Traceful Unit := do
+  -- publish all past messages to participant
+  let optentry : Option AuthenticatedConfidential.ExecEntryT ← getEntry? message_handle
+  match optentry with
+  | some msg_entry =>
+    if msg_entry.receiver = participant then
+      let _ ← Network.sendMessage msg_entry.payload
+      pure ()
+    else
+      pure ()
+  | none => pure ()
+
+public
+def tryPublishMessage_SingleMessageCompromised
+  [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Network.ExecEntryT]
+  (participant : Participant) (message_handle : Nat)  : Traceful Unit := do
       let optentry : Option AuthenticatedConfidential.ExecEntryT ← getEntry? message_handle
       match optentry with
-      | some {sender, receiver, payload} =>
-        if receiver = participant then
-          let _ ← Network.sendMessage payload
+      | some msg_entry =>
+        if msg_entry.receiver = participant then
+          let _ ← Network.sendMessage msg_entry.payload
           pure ()
         else
           pure ()
       | none => pure ()
+
+
+
+public
+def tryPublishCompromisedMessage
+  [ExecTraceTypes.Has ExecEntryT] [ExecTraceTypes.Has Network.ExecEntryT]
+  (compromise_handle message_handle : Nat) : Traceful Unit := do
+    let comp_entry : Compromise.ExecEntryT ← getEntryExtended compromise_handle
+    match comp_entry with
+    -- does not do anything
+    | Compromise.Event.Authentication _ => pure ()
+
+    -- publish all past messages to participant
+    | Compromise.Event.Confidentiality _ =>
+      tryPublishMessage_ParticipantCompromised comp_entry.participant message_handle
+
+    -- publish single message to participant
+    | Compromise.Event.MessageConfidentiality _ comp_message_handle =>
+      if comp_message_handle = message_handle then
+        tryPublishMessage_SingleMessageCompromised comp_entry.participant message_handle
+      else
+        pure ()
+
 
 public
 def publishCompromisedMessages
@@ -137,6 +178,41 @@ public
 def participantConfidentialityCompromised
   (tr : ExecTrace) (participant : Participant) : Prop
     := ∃i, participantConfidentialityCompromisedAt tr participant i
+
+@[expose]
+public
+def singleMessageConfidentialityCompromisedAt
+  [ExecTraceTypes.Has ExecEntryT]
+  (tr : ExecTrace) (msg_handle comp_handle : Nat) : Prop
+    := ∃ (entry: ExecEntryT),
+      (tr.at? msg_handle) = some entry ∧ tr.at? comp_handle = some (Compromise.Event.MessageConfidentiality entry.receiver msg_handle)
+
+@[expose]
+public
+def singleMessageConfidentialityCompromised
+  [ExecTraceTypes.Has ExecEntryT]
+  (tr : ExecTrace) (msg_handle : Nat) : Prop
+    := ∃ comp_handle, singleMessageConfidentialityCompromisedAt tr msg_handle comp_handle
+
+@[expose]
+public
+def messageConfidentialityCompromisedAt
+  [ExecTraceTypes.Has ExecEntryT]
+  (tr : ExecTrace) (msg_handle comp_handle : Nat) : Prop
+    := ∃ (entry: ExecEntryT),
+      (tr.at? msg_handle) = some entry
+      ∧ (participantConfidentialityCompromisedAt tr entry.receiver comp_handle
+        ∨ singleMessageConfidentialityCompromisedAt tr msg_handle comp_handle)
+
+@[expose]
+public
+def messageConfidentialityCompromised
+  [ExecTraceTypes.Has ExecEntryT]
+  (tr : ExecTrace) (msg_handle : Nat) : Prop
+    := ∃ (entry: ExecEntryT),
+      (tr.at? msg_handle) = some entry
+      ∧ (participantConfidentialityCompromised tr entry.receiver
+        ∨ singleMessageConfidentialityCompromised tr msg_handle)
 
 end compromise
 
@@ -283,6 +359,67 @@ theorem participantConfidentialityCompromised_le
 grind_pattern [grind_later] participantConfidentialityCompromised_le =>
 tr1 ≤ tr2, participantConfidentialityCompromised tr1 participant
 
+public
+theorem singleMessageConfidentialityCompromisedAt_le
+    [BytesFunctor]
+    [ExecTraceTypes.Has ExecEntryT]
+    (tr1 tr2 : ExecTrace) (message_handle i : Nat)
+  : tr1 ≤ tr2
+    → singleMessageConfidentialityCompromisedAt tr1 message_handle i → singleMessageConfidentialityCompromisedAt tr2 message_handle i
+  := by
+    unfold singleMessageConfidentialityCompromisedAt
+    grind
+
+grind_pattern [grind_later] singleMessageConfidentialityCompromisedAt_le =>
+tr1 ≤ tr2, singleMessageConfidentialityCompromisedAt tr1 message_handle i
+
+public
+theorem singleMessageConfidentialityCompromised_le
+    [BytesFunctor]
+    [ExecTraceTypes.Has ExecEntryT]
+    (tr1 tr2 : ExecTrace) (message_handle : Nat)
+  : tr1 ≤ tr2
+    → singleMessageConfidentialityCompromised tr1 message_handle → singleMessageConfidentialityCompromised tr2 message_handle
+  := by
+    unfold singleMessageConfidentialityCompromised
+    intro h_le pre
+    obtain ⟨i, pre⟩ := pre
+    refine ⟨i, ?_⟩
+    grind[singleMessageConfidentialityCompromisedAt_le]
+
+grind_pattern [grind_later] singleMessageConfidentialityCompromised_le =>
+tr1 ≤ tr2, singleMessageConfidentialityCompromised tr1 message_handle
+
+public
+theorem messageConfidentialityCompromisedAt_le
+    [BytesFunctor]
+    [ExecTraceTypes.Has ExecEntryT]
+    (tr1 tr2 : ExecTrace) (message_handle i : Nat)
+  : tr1 ≤ tr2
+    → messageConfidentialityCompromisedAt tr1 message_handle i → messageConfidentialityCompromisedAt tr2 message_handle i
+  := by
+    unfold messageConfidentialityCompromisedAt
+    grind[participantConfidentialityCompromisedAt_le, singleMessageConfidentialityCompromisedAt_le]
+
+grind_pattern [grind_later] messageConfidentialityCompromisedAt_le =>
+tr1 ≤ tr2, messageConfidentialityCompromisedAt tr1 message_handle i
+
+public
+theorem messageConfidentialityCompromised_le
+    [BytesFunctor]
+    [ExecTraceTypes.Has ExecEntryT]
+  (tr1 tr2 : ExecTrace) (message_handle : Nat) :
+    tr1 ≤ tr2 → messageConfidentialityCompromised tr1 message_handle → messageConfidentialityCompromised tr2 message_handle
+    := by
+      unfold messageConfidentialityCompromised
+      intro h_le pre
+      obtain ⟨i, pre⟩ := pre
+      refine ⟨i, ?_⟩
+      grind[singleMessageConfidentialityCompromised_le, participantConfidentialityCompromised_le]
+
+grind_pattern [grind_later] messageConfidentialityCompromised_le =>
+tr1 ≤ tr2, messageConfidentialityCompromised tr1 message_handle
+
 
 
 
@@ -293,8 +430,8 @@ tr1 ≤ tr2, participantConfidentialityCompromised tr1 participant
 
 -- Differs from authenticated
 public
-def baseAttackerKnowledge [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]: SubBaseAttackerKnowledge ExecEntryT where
-  attackerKnows tr entry msg := entry.payload = msg ∧ (participantConfidentialityCompromised tr entry.receiver)
+def baseAttackerKnowledge [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT] [ExecTraceTypes.Has ExecEntryT]: SubBaseAttackerKnowledge ExecEntryT where
+  attackerKnows tr entry msg := entry.payload = msg ∧ (messageConfidentialityCompromised tr tr.length)
 
 public
 def Compromise.baseAttackerKnowledge /-[ExecTraceTypes] [ExecTraceTypes.Has AuthenticatedConfidential.ExecEntryT] [ExecTraceTypes.Has Compromise.ExecEntryT]-/: SubBaseAttackerKnowledge ExecEntryT where
@@ -306,6 +443,18 @@ def Compromise.baseAttackerKnowledge /-[ExecTraceTypes] [ExecTraceTypes.Has Auth
 end Execution
 
 section Proof
+
+
+public
+abbrev ProofEntryT := ExecEntryT
+
+public
+instance: ErasableProofEntry ExecEntryT ProofEntryT := ErasableProofEntry.default ExecEntryT
+
+public
+instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
+
+
 
 namespace Compromise
 
@@ -326,6 +475,12 @@ instance
 where
   invariant tr entry := True -- participantConfidentialityCompromised tr.erase entry.participant
 
+
+
+
+
+
+
 omit [BytesFunctor]
 
 @[grind .]
@@ -342,6 +497,41 @@ theorem confidentialityCompromisedAtFromProofTrace
     simp[Trace.at?_eq_some] at h_at?_x
     simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
     grind
+
+@[grind .]
+theorem messageConfidentialityCompromisedAtFromProofTrace
+  [BytesFunctor]
+  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ExecTraceTypes.Has AuthenticatedConfidential.ExecEntryT]
+  [ProofTraceTypes]
+  [ProofTraceTypes.Has AuthenticatedConfidential.ProofEntryT]
+  [ProofTraceTypes.Has Compromise.ExecEntryT]
+  [ErasableProofEntry Compromise.ExecEntryT Compromise.ProofEntryT]
+  (message_handle comp_handle : Nat) (entry : AuthenticatedConfidential.ExecEntryT) (tr : ProofTrace)
+  (msg_at?_x : tr.at? message_handle = some entry)
+  (h_at?_x :
+    tr.at? comp_handle = some (Compromise.Event.Confidentiality entry.receiver) ∨
+    tr.at? comp_handle = some (Compromise.Event.MessageConfidentiality entry.receiver message_handle)
+  )
+  : messageConfidentialityCompromisedAt tr.erase message_handle comp_handle
+  := by
+    simp[messageConfidentialityCompromisedAt]
+    refine ⟨entry, ?_, ?_ ⟩
+    . simp[Trace.at?_eq_some] at msg_at?_x
+      simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+      grind
+    . obtain l | r := h_at?_x
+      . left
+        simp[Trace.at?_eq_some] at l
+        simp[participantConfidentialityCompromisedAt, Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+        grind
+      . right
+        simp[Trace.at?_eq_some] at r
+        simp[singleMessageConfidentialityCompromisedAt, Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+        refine ⟨entry, ?_,?_⟩
+        . simp[Trace.at?_eq_some] at msg_at?_x
+          grind
+        grind
 
 @[grind .]
 theorem authenticationCompromisedAtFromProofTrace
@@ -362,16 +552,6 @@ end Compromise
 
 
 public
-abbrev ProofEntryT := ExecEntryT
-
-public
-instance: ErasableProofEntry ExecEntryT ProofEntryT := ErasableProofEntry.default ExecEntryT
-
-public
-instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
-
-
-public
 class CommunicationInvariants [BytesFunctor] [ExecTraceTypes] [ProofTraceTypes] where
   authenticatedConfidential : ProofTrace → Participant → Participant → Bytes → Prop
 
@@ -389,24 +569,52 @@ tr1 ≤ tr2, CommunicationInvariants.authenticatedConfidential tr1 sender receiv
 public
 def ConfidentialCommunicationLabel
   [ExecTraceTypes]
+  [ExecTraceTypes.Has ExecEntryT]
   [ExecTraceTypes.Has Compromise.ExecEntryT]
-  (participant : Participant) : Label := {
-  isCorrupt tr := participantConfidentialityCompromised tr participant
-  isCorruptLater tr1 tr2 := participantConfidentialityCompromised_le tr1 tr2 participant
+  (msg_handle : Nat) : Label := {
+  isCorrupt tr := messageConfidentialityCompromised tr msg_handle
+  isCorruptLater tr1 tr2 := messageConfidentialityCompromised_le tr1 tr2 msg_handle
 }
 
 -- entry invariant
 public
 instance
   [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ExecTraceTypes.Has ExecEntryT]
   [ProofTraceTypes] [BytesInvariants]
   [CommunicationInvariants]
   : SubTraceInvariant ProofEntryT
 where
   invariant tr entry :=
       entry.payload.Publishable tr
-    ∨ (entry.payload.KnowableBy (ConfidentialCommunicationLabel entry.receiver) tr
+    ∨ (entry.payload.KnowableBy (ConfidentialCommunicationLabel tr.length) tr
       ∧ (CommunicationInvariants.authenticatedConfidential tr entry.sender entry.receiver entry.payload))
+
+theorem SubTraceInvariant_le
+  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ProofTraceTypes] [BytesInvariants]
+  [CommunicationInvariants]
+  (tr1 tr2 : ProofTrace) (entry : ProofEntryT)
+: tr1 ≤ tr2 → SubTraceInvariant.invariant tr1 entry → SubTraceInvariant.invariant tr2 entry
+:= by
+  sorry
+
+theorem SubTraceInvariant_prefix_le
+  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ProofTraceTypes] [BytesInvariants]
+  [CommunicationInvariants]
+  (tr1 tr2 : ProofTrace) (n : Nat) (entry : ProofEntryT)
+: tr1 ≤ tr2 → SubTraceInvariant.invariant (tr1.prefix n) entry → SubTraceInvariant.invariant (tr2.prefix n) entry
+:= by
+  sorry
+
+grind_pattern[grind_later] SubTraceInvariant_le =>
+tr1 ≤ tr2, SubTraceInvariant.invariant tr1 entry
+
+grind_pattern[grind_later] SubTraceInvariant_prefix_le =>
+tr1 ≤ tr2, SubTraceInvariant.invariant (tr1.prefix n) entry
 
 
 
@@ -436,12 +644,12 @@ where
       intro tr h_le _
       subst b
       simp at attackerKnows
-      have : (ConfidentialCommunicationLabel entry.receiver).isCorrupt tr := by
+      have : (ConfidentialCommunicationLabel trBefore.length).isCorrupt tr := by
         simp[ConfidentialCommunicationLabel]
-        grind[participantConfidentialityCompromised_le]
+        grind[messageConfidentialityCompromised_le]
       obtain ⟨ pub, invBefore ⟩ := invBefore
       . grind
-      . have : (entry.payload.label trBefore).canFlow (ConfidentialCommunicationLabel entry.receiver) tr := by grind
+      . have : (entry.payload.label trBefore).canFlow (ConfidentialCommunicationLabel trBefore.length) tr := by grind
         grind[Label.canFlow]
       done
 
@@ -528,15 +736,192 @@ theorem publishCompromisedMessages.loopInv_le
 grind_pattern [grind_later] publishCompromisedMessages.loopInv_le => tr1 ≤ tr2, publishCompromisedMessages.loopInv handle numbers x tr1
 
 
+omit [BytesFunctor] in
+theorem entry_at_implies_erase_entry_at_generic
+  (ExecT : Type)
+  [ExecTraceTypes] [ExecTraceTypes.Has ExecT] [ProofTraceTypes]
+  [inst : ErasableProofEntry ExecT ExecT]
+  [ExecEntryAssociatedWithProofEntry ExecT ExecT]
+  [ProofTraceTypes.Has ExecT]
+  (h : inst = ErasableProofEntry.default ExecT)
+  (tr : ProofTrace) (x:Nat) (entry: ExecT)
+  (h_at?_x : tr.at? x = some entry)
+  : tr.erase.at? x = some entry
+  := by
+    simp[Trace.at?_eq_some] at h_at?_x
+    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists]
+    grind[ErasableProofEntry.erase]
+
 @[grind .]
 theorem entry_at_implies_erase_entry_at
-  [ExecTraceTypes] [ProofTraceTypes] [ExecTraceTypes.Has ProofEntryT] [ProofTraceTypes.Has ProofEntryT]
-  (tr : ProofTrace) (x:Nat) (entry: ProofEntryT)
-  (h_at?_x : tr.at? x = some entry)
-  : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some] at h_at?_x
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT] [ProofTraceTypes] [ProofTraceTypes.Has ExecEntryT]
+  (tr : ProofTrace) (x:Nat) (entry: ExecEntryT) (h_at?_x : tr.at? x = some entry) : tr.erase.at? x = some entry
+  := by
+    apply entry_at_implies_erase_entry_at_generic (ExecT:=ExecEntryT) (inst:=ErasableProofEntry.default ExecEntryT) (by grind)
     grind
+
+omit [BytesFunctor] in
+@[grind .]
+theorem Compromise.entry_at_implies_erase_entry_at
+  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT] [ProofTraceTypes] [ProofTraceTypes.Has ExecEntryT]
+  (tr : ProofTrace) (x:Nat) (entry: ExecEntryT) (h_at?_x : tr.at? x = some entry) : tr.erase.at? x = some entry
+  := by
+    apply entry_at_implies_erase_entry_at_generic (ExecT:=ExecEntryT) (inst:=ErasableProofEntry.default ExecEntryT) (by grind)
+    grind
+
+@[grind .]
+theorem erase_entry_at_implies_entry_at
+  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT] [ProofTraceTypes]
+  [ProofTraceTypes.Has ExecEntryT]
+  (tr : ProofTrace) (x:Nat) (entry: ExecEntryT)
+  (h_at?_x : tr.erase.at? x = some entry)
+  : tr.at? x = some entry := by
+    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase] at h_at?_x
+    simp[Trace.at?_eq_some]
+    grind
+
+
+@[instance]
+public
+theorem tryPublishMessage_ParticipantCompromised.proof
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants] [BytesInvariantsProofs]
+  [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Network.ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT]
+  [ProofTraceTypes.Has Network.ProofEntryT]
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has ProofEntryT]
+  [TraceInvariant.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has Network.ProofEntryT]
+  [BaseAttackerKnowledge] [AttackerKnowledge]
+  (participant: Participant) (msg_handle: Nat)
+  : HoareTriple
+    (tryPublishMessage_ParticipantCompromised participant msg_handle)
+    (fun tr => participantConfidentialityCompromised tr.erase participant)
+    (fun _i _tr => True)
+:= by
+  unfold tryPublishMessage_ParticipantCompromised
+
+  -- getEntry comp_handle
+  step
+
+  split
+  . split
+    . rename_i entry getEntry_post h
+      simp at getEntry_post
+      obtain ⟨msg_proof_entry, entry_eq_proof_entry, proof_entry_inv, proof_entry_at⟩ := getEntry_post
+      step by
+        simp[Bytes.Publishable]
+        simp[SubTraceInvariant.invariant] at proof_entry_inv
+        have : msg_proof_entry.payload = entry.payload := by
+          rw[entry_eq_proof_entry]
+          simp[ErasableProofEntry.erase]
+          done
+
+        constructor
+        . grind
+        . obtain pub | ⟨ knowable, inv ⟩  := proof_entry_inv
+          . grind
+          . have : (ConfidentialCommunicationLabel msg_handle).isCorrupt tr.erase := by
+              simp[ConfidentialCommunicationLabel]
+              refine ⟨msg_proof_entry, ?_⟩
+              constructor
+              . grind
+              . left
+                have : msg_proof_entry.receiver = entry.receiver := by
+                  rw[entry_eq_proof_entry]
+                  simp[ErasableProofEntry.erase]
+                  done
+                grind
+            grind[Bytes.KnowableBy, Label.canFlow]
+      step
+      trivial
+    . rename_i h_optentry _
+      clear h_optentry
+      step
+      trivial
+
+  . rename_i h_optentry
+    clear h_optentry
+    step
+    trivial
+
+
+@[instance]
+public
+theorem tryPublishMessage_SingleMessageCompromised.proof
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants] [BytesInvariantsProofs]
+  [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Network.ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT]
+  [ProofTraceTypes.Has Network.ProofEntryT]
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has ProofEntryT]
+  [TraceInvariant.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has Network.ProofEntryT]
+  [BaseAttackerKnowledge] [AttackerKnowledge]
+  (participant : Participant) (msg_handle: Nat)
+  : HoareTriple
+    (tryPublishMessage_SingleMessageCompromised participant msg_handle)
+    (fun tr => singleMessageConfidentialityCompromised tr.erase msg_handle)
+    (fun _i _tr => True)
+:= by
+  unfold tryPublishMessage_SingleMessageCompromised
+
+  -- getEntry comp_handle
+  step
+
+  split
+  . split
+    . rename_i entry getEntry_post h
+      simp at getEntry_post
+      obtain ⟨msg_proof_entry, entry_eq_proof_entry, proof_entry_inv, proof_entry_at⟩ := getEntry_post
+      step by
+        simp[Bytes.Publishable]
+        simp[SubTraceInvariant.invariant] at proof_entry_inv
+        have : msg_proof_entry.payload = entry.payload := by
+          rw[entry_eq_proof_entry]
+          simp[ErasableProofEntry.erase]
+          done
+
+        constructor
+        . grind
+        . obtain pub | ⟨ knowable, inv ⟩  := proof_entry_inv
+          . grind
+          . have : (ConfidentialCommunicationLabel msg_handle).isCorrupt tr.erase := by
+              simp[ConfidentialCommunicationLabel]
+              refine ⟨msg_proof_entry, ?_⟩
+              constructor
+              . grind
+              . right
+                have : msg_proof_entry.receiver = entry.receiver := by
+                  rw[entry_eq_proof_entry]
+                  simp[ErasableProofEntry.erase]
+                  done
+                grind
+            grind[Bytes.KnowableBy, Label.canFlow]
+      step
+      trivial
+    . rename_i h_optentry _
+      clear h_optentry
+      step
+      trivial
+
+  . rename_i h_optentry
+    clear h_optentry
+    step
+    trivial
+
+
+
+
+
 
 
 @[instance]
@@ -566,15 +951,17 @@ theorem tryPublishCompromisedMessage.proof
 := by
   unfold tryPublishCompromisedMessage
 
-  -- getEntry
+  -- getEntry comp_handle
   step
 
   split
   . -- Event.Authenticated entry
     step
     trivial
+
+
   . -- Event.Confidentiality
-    rename_i participant getEntry_post
+    rename_i comp_entry participant getEntry_post
     have : participantConfidentialityCompromisedAt tr.erase participant comp_handle := by
       dsimp only[getEntryExtended.post] at *
       obtain ⟨proofEntry, entry_eq, _⟩ := getEntry_post
@@ -584,39 +971,28 @@ theorem tryPublishCompromisedMessage.proof
       grind
 
     -- getEntry?
-    step
+    step by
+      grind[participantConfidentialityCompromised, Compromise.Event.participant]
 
+    trivial
+
+  . -- Event.MessageConfidentiality
     split
-    . split
-      . rename_i payload sender receiver h_optentry h
-        have : payload.Publishable tr := by
-          simp at h_optentry
-          obtain ⟨proofEntry, ⟨ h_proof, inv, proofEntry_at ⟩ ⟩ := h_optentry
-          simp[SubTraceInvariant.invariant] at inv
-          have eq : proofEntry.payload = payload := by
-            simp[ErasableProofEntry.erase] at h_proof
-            grind
-          have eq : proofEntry.receiver = participant := by
-            simp[ErasableProofEntry.erase] at h_proof
-            grind
-          obtain pub | ⟨ knowable, inv ⟩  := inv
-          . grind
-          . have : (ConfidentialCommunicationLabel proofEntry.receiver).isCorrupt tr.erase := by
-              simp[ConfidentialCommunicationLabel, participantConfidentialityCompromised]
-              refine ⟨comp_handle, ?_⟩
-              grind
-            grind[Bytes.Publishable, Label.canFlow]
-        clear h_optentry
-        step by grind
-        step
-        trivial
-      . rename_i h_optentry h
-        clear h_optentry
-        step
-        trivial
-    . rename_i h_optentry
-      clear h_optentry
-      step
+    . rename_i comp_entry participant comp_message_handle getEntry_post handles_eq
+      have : singleMessageConfidentialityCompromisedAt tr.erase comp_message_handle comp_handle := by
+        dsimp only[getEntryExtended.post] at *
+        obtain ⟨comp_proof_entry, entry_eq, _⟩ := getEntry_post
+        have : comp_proof_entry = Compromise.Event.MessageConfidentiality participant comp_message_handle := by
+          simp [ErasableProofEntry.erase] at entry_eq
+          grind
+        simp[singleMessageConfidentialityCompromisedAt]
+        sorry
+
+      step by
+        grind[singleMessageConfidentialityCompromised]
+
+      trivial
+    . step
       trivial
   done
 
@@ -761,6 +1137,42 @@ theorem sendAuthenticatedConfidentialAttacker.proof
     grind
   grind
 
+
+public
+theorem sendAuthenticatedConfidential.pre_le
+  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [BytesInvariants] [BytesInvariantsProofs]
+  [CommunicationInvariants]
+  [ExecTraceTypes.Has ExecEntryT]
+  [ExecTraceTypes.Has Compromise.ExecEntryT]
+  [ProofTraceTypes.Has ProofEntryT]
+  [ProofTraceTypes.Has Compromise.ProofEntryT]
+  [TraceInvariant.Has ProofEntryT]
+  [TraceInvariant.Has Compromise.ProofEntryT]
+  (tr1 tr2 : ProofTrace)
+  (sender receiver: Participant)
+  (msg: Bytes)
+  :
+    tr1 ≤ tr2
+    → (msg.Invariant tr1
+        -- has to be ensured by higher layer, mainly concerning message label
+        ∧ (msg.label tr1).canFlow (ConfidentialCommunicationLabel tr1.length) tr1.erase
+        ∧ CommunicationInvariants.authenticatedConfidential tr1 sender receiver msg)
+    → (msg.Invariant tr2
+        -- has to be ensured by higher layer, mainly concerning message label
+        ∧ (msg.label tr2).canFlow (ConfidentialCommunicationLabel tr2.length) tr2.erase
+        ∧ CommunicationInvariants.authenticatedConfidential tr2 sender receiver msg)
+  := by
+    intro le pre
+    refine ⟨ ?_, ?_, ?_ ⟩
+    . grind
+    . sorry
+    . grind[CommunicationInvariants.authenticatedConfidential_later]
+
+grind_pattern [grind_later] sendAuthenticatedConfidential.pre_le =>
+tr1 ≤ tr2, msg.Invariant tr1, (msg.label tr1).canFlow (ConfidentialCommunicationLabel tr1.length) tr1.erase, CommunicationInvariants.authenticatedConfidential tr1 sender receiver msg
+
+
 @[instance]
 public
 theorem sendAuthenticatedConfidential.proof
@@ -779,7 +1191,7 @@ theorem sendAuthenticatedConfidential.proof
     (sendAuthenticatedConfidential sender receiver msg)
     (fun tr => msg.Invariant tr
       -- has to be ensured by higher layer, mainly concerning message label
-      ∧ (msg.label tr).canFlow (ConfidentialCommunicationLabel receiver) tr.erase
+      ∧ (msg.label tr).canFlow (ConfidentialCommunicationLabel tr.length) tr.erase
       ∧ CommunicationInvariants.authenticatedConfidential tr sender receiver msg)
     (fun i tr => authenticatedConfidentialMessageSentAt tr.erase sender receiver msg i)
 := by
@@ -801,7 +1213,7 @@ theorem sendAuthenticatedConfidential.proof
   grind
 
 public
-abbrev receiveAuthenticatedConfidential.post
+def receiveAuthenticatedConfidential.post
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
   [BytesInvariants] [BytesInvariantsProofs]
   [CommunicationInvariants]
@@ -838,8 +1250,8 @@ theorem receiveAuthenticatedConfidential.post_le
   intro le first
   grind[grind_later]
 
--- grind_pattern[grind_later] receiveAuthenticatedConfidential.post_le =>
--- tr1 ≤ tr2, receiveAuthenticatedConfidential.post sender receiver handle msg tr1
+grind_pattern[grind_later] receiveAuthenticatedConfidential.post_le =>
+tr1 ≤ tr2, receiveAuthenticatedConfidential.post sender receiver handle msg tr1
 
 variable
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
