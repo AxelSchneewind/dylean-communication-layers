@@ -564,7 +564,7 @@ where
         grind[Label.canFlow]
       done
 
--- set_option pp.all true in
+-- Problem: cannot prove this
 public
 instance AttackerLearns.baseAttackerKnowledgeTheorem
   [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
@@ -588,27 +588,25 @@ where
     cases e: entry
     simp[e] at attackerKnows
     obtain ⟨ sender,receiver, comp_at, ⟨send_handle,sent⟩ ⟩ := attackerKnows
-    let send_entry : AuthenticatedConfidential.ExecEntryT := (trBefore.at? i).get (by sorry)
+    let send_entry : AuthenticatedConfidential.ExecEntryT := (trBefore.at? send_handle).get (by sorry)
+    rename_i compromise_handle
 
-    -- Problem 0: Trace-Invariant not given
-    have := Trace.invariant_at? trBefore send_handle send_entry (by sorry) (by sorry)
-    -- Problem 1: SubTraceInvariant does not get unfolded to right definition here
-    -- WTF
-    -- simp[SubTraceInvariant.invariant] at this
+    -- Trace-Invariant not given
+    -- have := Trace.invariant_at? trBefore send_handle send_entry (by sorry) (by sorry)
 
-    constructor
-    -- QUESTION: how to get send_entry SubTraceInvariant.invariant and hence bytes invariant?
+    -- PROBLEM: how to get send_entry SubTraceInvariant.invariant and hence bytes invariant?
     -- Can only get invariant for entry from premises
+    constructor
     . sorry
     . unfold Label.canFlow
       intro tr h_le _
-      have : (ConfidentialCommunicationLabel send_entry.receiver).isCorrupt tr := by
+      have : (ConfidentialCommunicationLabel receiver).isCorrupt tr := by
         simp[ConfidentialCommunicationLabel]
         simp[participantConfidentialityCompromised]
         -- cannot prove this because corruption event is not in trBefore
-        refine ⟨ comp_⟩
-        grind
-      have : (b.label trBefore).canFlow (ConfidentialCommunicationLabel entry.participant) tr := by
+        refine ⟨ compromise_handle, ?_⟩
+        grind[participantConfidentialityCompromisedAt_le]
+      have : (b.label trBefore).canFlow (ConfidentialCommunicationLabel receiver) tr := by
         -- again, need send_entry invariant
         sorry
       grind[Label.canFlow]
