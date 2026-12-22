@@ -31,7 +31,7 @@ inductive Event where
   | Authentication (participant: Participant)
   -- one specific message affected
   | MessageConfidentiality (participant: Participant) (handle : Nat)
-  -- send then comprmoise then receive
+  -- send then compromise then receive
   -- | MessageAuthentication (participant: Participant) (handle : Nat)
   -- cases for individual messages (see PersistentLocalState)
   -- compromise events for forward-secrecy/missing forward-secrecy
