@@ -590,32 +590,6 @@ where
     ∨ (entry.payload.KnowableBy (ConfidentialCommunicationLabel tr.length) tr
       ∧ (CommunicationInvariants.authenticatedConfidential tr entry.sender entry.receiver entry.payload))
 
-theorem SubTraceInvariant_le
-  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes] [BytesInvariants]
-  [CommunicationInvariants]
-  (tr1 tr2 : ProofTrace) (entry : ProofEntryT)
-: tr1 ≤ tr2 → SubTraceInvariant.invariant tr1 entry → SubTraceInvariant.invariant tr2 entry
-:= by
-  sorry
-
-theorem SubTraceInvariant_prefix_le
-  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes] [BytesInvariants]
-  [CommunicationInvariants]
-  (tr1 tr2 : ProofTrace) (n : Nat) (entry : ProofEntryT)
-: tr1 ≤ tr2 → SubTraceInvariant.invariant (tr1.prefix n) entry → SubTraceInvariant.invariant (tr2.prefix n) entry
-:= by
-  sorry
-
-grind_pattern[grind_later] SubTraceInvariant_le =>
-tr1 ≤ tr2, SubTraceInvariant.invariant tr1 entry
-
-grind_pattern[grind_later] SubTraceInvariant_prefix_le =>
-tr1 ≤ tr2, SubTraceInvariant.invariant (tr1.prefix n) entry
-
 
 
 -- if attacker learns bytes from entry,
@@ -813,6 +787,7 @@ theorem tryPublishMessage_ParticipantCompromised.proof
     . rename_i entry getEntry_post h
       simp at getEntry_post
       obtain ⟨msg_proof_entry, entry_eq_proof_entry, proof_entry_inv, proof_entry_at⟩ := getEntry_post
+      mark_non_monotone proof_entry_inv
       step by
         simp[Bytes.Publishable]
         simp[SubTraceInvariant.invariant] at proof_entry_inv
@@ -882,6 +857,7 @@ theorem tryPublishMessage_SingleMessageCompromised.proof
     . rename_i entry getEntry_post h
       simp at getEntry_post
       obtain ⟨msg_proof_entry, entry_eq_proof_entry, proof_entry_inv, proof_entry_at⟩ := getEntry_post
+      mark_non_monotone proof_entry_inv
       step by
         simp[Bytes.Publishable]
         simp[SubTraceInvariant.invariant] at proof_entry_inv
