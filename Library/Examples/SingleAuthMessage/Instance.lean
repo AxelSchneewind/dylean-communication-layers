@@ -8,7 +8,7 @@ namespace DY.Example.SingleAuthMessage
 -- Future work: the following section could avoid a lot of repetition
 public section
 
-#combine +toplevel into BytesFunctor, BytesLength, attackerKnowledge from
+#combine +toplevel into Bytes.Def, BytesLength, attackerKnowledge from
   Random,
   Literal,
   Concat,
@@ -41,7 +41,7 @@ from
 
 instance: HasProofTrace where
 
-#combine +toplevel into BytesInvariants, BytesInvariantsProofs from
+#combine +toplevel into Bytes.Invariants.Def, Bytes.Invariants.Lawful from
   Random,
   Literal,
   Concat,
@@ -49,8 +49,8 @@ instance: HasProofTrace where
 instance: HasBytesInvariants where
 
 #combine +toplevel into
-  SubTraceInvariant,
-  SubBaseAttackerKnowledgeTheorem,
+  Trace.Invariant.Part,
+  Trace.publishable_of_baseAttackerKnows,
 from
   Network,
   Communication.Authenticated,
@@ -65,7 +65,7 @@ from
   Literal,
   Concat,
 
-instance: HasTraceInvariant where
+instance: HasTrace.Invariant where
 
 end
 

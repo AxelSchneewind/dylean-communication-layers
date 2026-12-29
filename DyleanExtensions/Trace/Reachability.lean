@@ -13,12 +13,12 @@ import DyleanExtensions.Manipulation
 
 namespace DY
 
-variable [ExecTraceTypes]
+variable [ExecTrace.Def]
 
 public
 theorem Traceful.PreservesReachability_to_Post
   {a: Type}
-  {config: ReachabilityConfig}
+  {config: TransitionSystem}
   {f: Traceful a}
   {pre: ExecTrace → Prop}
   {post: a → ExecTrace → Prop}
@@ -28,13 +28,13 @@ theorem Traceful.PreservesReachability_to_Post
     (result.fst.map (fun x => post x result.snd.val)).getD (True)
 := by
   simp_all [Traceful.PreservesReachability, Traceful.PreservesReachabilityFrom]
-  have := h Trace.empty (.Base)
+  have := h Trace.empty (.base)
   grind
 
 
 public
 theorem Traceful.PreservesReachabilityFrom_failure
-  (config: ReachabilityConfig)
+  (config: TransitionSystem)
   (tr: ExecTrace)
   (post: Unit → ExecTrace → Prop)
   : tr.Reachable config →
@@ -45,7 +45,7 @@ theorem Traceful.PreservesReachabilityFrom_failure
 
 public
 theorem Traceful.PreservesReachabilityFrom_guard
-  (config: ReachabilityConfig)
+  (config: TransitionSystem)
   (prop : Prop) [Decidable prop]
   (tr: ExecTrace)
   -- (post: Unit → ExecTrace → Prop)
@@ -55,7 +55,7 @@ theorem Traceful.PreservesReachabilityFrom_guard
   by_cases p: prop
   . simp[p, guard]
     intro r
-    apply Traceful.PreservesReachabilityFrom_pure
+    apply Traceful.PreservesReachabilityFrom.pure
     . assumption
     . trivial
   . simp[p,guard]
@@ -67,7 +67,7 @@ theorem Traceful.PreservesReachabilityFrom_guard
 
 public
 theorem guard_preservesReachability
-  (config: ReachabilityConfig)
+  (config: TransitionSystem)
   (prop : Prop) [Decidable prop]
   : (guard prop : Traceful Unit).PreservesReachability config (fun _ => True) (fun _ _tr => prop)
 := by

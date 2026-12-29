@@ -14,9 +14,9 @@ namespace DY.ProtocolEvent
 instance
   (Event : Type)
   [DecidableEq Event]
-  (a b : ProtocolEvent.ExecEntryT Event)
+  (a b : ProtocolEvent.TracePart.Exec Event)
 : Decidable (Eq a b) where
   decide := decide (Eq a.ev b.ev)
-  reflects_decide := by grind[ProtocolEvent.ExecEntryT]
+  reflects_decide := by grind[ProtocolEvent.TracePart.Exec]
 
 end DY.ProtocolEvent

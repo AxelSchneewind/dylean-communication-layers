@@ -10,7 +10,7 @@ namespace DY
 
 -- Generic trace definition
 public
-theorem Trace.at?_le'
+theorem Trace.at?.mono'
   {EntryT α: Type} [TraceEntryHas EntryT α]
   (tr1 tr2: Trace α) (i: Nat)
   : tr1 ≤ tr2 →
@@ -22,7 +22,7 @@ theorem Trace.at?_le'
   simp only [Trace.at?]
   grind
 
-grind_pattern Trace.at?_le' => tr1 ≤ tr2, tr1.at? (EntryT := EntryT) i
-grind_pattern [grind_later] Trace.at?_le' => tr1 ≤ tr2, i < tr1.length, tr2.at? (EntryT := EntryT) i
+grind_pattern Trace.at?.mono' => tr1 ≤ tr2, tr1.at? (EntryT := EntryT) i
+grind_pattern [grind_mono] Trace.at?.mono' => tr1 ≤ tr2, i < tr1.length, tr2.at? (EntryT := EntryT) i
 
 end DY

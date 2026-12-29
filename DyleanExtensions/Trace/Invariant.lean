@@ -10,23 +10,5 @@ import all DY.Trace.Invariant
 
 namespace DY
 
-public
-theorem Trace.invariant_at?
-  {EntryT:Type}
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [ExecTraceTypes.Has EntryT]
-  [ErasableProofEntry EntryT EntryT]
-  [SubTraceInvariant EntryT]
-  [ProofTraceTypes.Has EntryT]
-  (tr: ProofTrace)
-  (i: Nat)
-  (entry: EntryT)
-  (h_i: tr.at? i = some entry)
-  : tr.Invariant →
-    SubTraceInvariant.invariant (tr.prefix i) entry
-:= by
-  cases tr
-  dsimp only [Trace.append, Trace.Invariant]
-  sorry
 
 end DY

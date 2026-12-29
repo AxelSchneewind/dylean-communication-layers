@@ -8,7 +8,7 @@ namespace DY.Example.SingleConfMessage
 -- Future work: the following section could avoid a lot of repetition
 public section
 
-#combine +toplevel into BytesFunctor, BytesLength, attackerKnowledge from
+#combine +toplevel into Bytes.Def, BytesLength, attackerKnowledge from
   Random,
   Literal,
   Concat,
@@ -43,7 +43,7 @@ instance : Repr Bytes where
 
 
 public
-instance /-[Repr Communication.ExecEntryT]-/ : Repr ExecTrace.Entry where
+instance /-[Repr Communication.TracePart.Exec]-/ : Repr ExecTrace.Entry where
   reprPrec entry _ := match entry with
     | ⟨ 0, s ⟩ => "network: " ++ (repr s.msg)
     -- how to used the (Repr ExecEntryT)-Instance from communication here?
@@ -93,7 +93,7 @@ from
 
 instance: HasProofTrace where
 
-#combine +toplevel into BytesInvariants, BytesInvariantsProofs from
+#combine +toplevel into Bytes.Invariants.Def, Bytes.Invariants.Lawful from
   Random,
   Literal,
   Concat,
@@ -101,8 +101,8 @@ instance: HasProofTrace where
 instance: HasBytesInvariants where
 
 #combine +toplevel into
-  SubTraceInvariant,
-  SubBaseAttackerKnowledgeTheorem,
+  Trace.Invariant.Part,
+  Trace.publishable_of_baseAttackerKnows,
 from
   Network,
   Communication.Confidential,
@@ -119,7 +119,7 @@ from
   Literal,
   Concat,
 
-instance: HasTraceInvariant where
+instance: HasTrace.Invariant where
 
 end
 

@@ -6,7 +6,7 @@ defaultTargets = ["Library", "PrintTrace"]
 [[require]]
 name = "dylean"
 git = "https://github.com/BobDylean/dylean" 
-rev = "v4.37.0-rc1"
+rev = "v4.37.0"
 
 [[require]]
 name = "DyLibraries"

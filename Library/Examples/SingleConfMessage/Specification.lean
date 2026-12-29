@@ -19,18 +19,18 @@ open DY.Comparse
 public section ExecBytesConfig
 
 class HasExecBytes where
-  [bytesFunc: BytesFunctor]
-  [bytesFunc0: BytesFunctor.Has Random.SubF]
-  [bytesFunc1: BytesFunctor.Has Literal.SubF]
-  [bytesFunc2: BytesFunctor.Has Concat.SubF]
-  [bytesLen: BytesLength]
-  [bytesLen0: BytesLength.Has Random.SubF.length]
-  [bytesLen1: BytesLength.Has Literal.SubF.length]
-  [bytesLen2: BytesLength.Has Concat.SubF.length]
-  [att: AttackerKnowledge]
-  [att0: AttackerKnowledge.Has Random.attackerKnowledge]
-  [att1: AttackerKnowledge.Has Literal.attackerKnowledge]
-  [att2: AttackerKnowledge.Has Concat.attackerKnowledge]
+  [bytesFunc: Bytes.Def]
+  [bytesFunc0: Bytes has% Random]
+  [bytesFunc1: Bytes has% Literal]
+  [bytesFunc2: Bytes has% Concat]
+  [bytesLen: Bytes.length.Def]
+  [bytesLen0: Bytes.length has% Random]
+  [bytesLen1: Bytes.length has% Literal]
+  [bytesLen2: Bytes.length has% Concat]
+  [att: Bytes.AttackerKnows.Def]
+  [att0: Bytes.AttackerKnows has% Random]
+  [att1: Bytes.AttackerKnows has% Literal]
+  [att2: Bytes.AttackerKnows has% Concat]
 
 attribute [reducible, scoped instance] HasExecBytes.bytesFunc
 attribute [reducible, scoped instance] HasExecBytes.bytesFunc0
@@ -53,7 +53,7 @@ variable [HasExecBytes]
 
 
 public
-structure single_message [BytesFunctor] where
+structure single_message [Bytes.Def] where
   payload:Bytes
   deriving DecidableEq
 
@@ -92,7 +92,7 @@ public section Formats
 variable [HasExecBytes]
 
 public
-instance single_message.ps : ParseableSerializeable single_message := .make <|
+instance single_message.ps : ParseableSerializable single_message := .mk <|
   .triviallyIsomorphic
   (.bytes)
   (fun payload => { payload:=payload })
@@ -103,14 +103,14 @@ theorem single_message.IsWellFormed_eq
   (pre: Bytes → τ → Prop) [BytesCompatibleTracePred pre] (x: single_message) (tr: τ):
   IsWellFormed pre x tr = pre x.payload tr
 := by
-  simp [Comparse.IsWellFormed, Comparse.ParseableSerializeable.mf]
+  simp [Comparse.IsWellFormed, Comparse.ParseableSerializable.mf]
 
 grind_pattern single_message.IsWellFormed_eq => IsWellFormed pre x tr
-grind_pattern [grind_later] single_message.IsWellFormed_eq => IsWellFormed pre x tr
+grind_pattern [grind_mono] single_message.IsWellFormed_eq => IsWellFormed pre x tr
 
 
 public
-instance single_message_send_state.ps : ParseableSerializeable single_message_send_state := .make <|
+instance single_message_send_state.ps : ParseableSerializable single_message_send_state := .mk <|
   .triviallyIsomorphic
   (.prod .unboundedString single_message.ps.mf)
   (fun ⟨ receiver, msg ⟩ => {receiver, msg} )
@@ -124,14 +124,14 @@ theorem single_message_send_state.IsWellFormed_eq
   Comparse.IsWellFormed pre x tr =
     pre x.msg.payload tr
 := by
-  simp [Comparse.IsWellFormed, Comparse.ParseableSerializeable.mf]
+  simp [Comparse.IsWellFormed, Comparse.ParseableSerializable.mf]
 
 grind_pattern single_message_send_state.IsWellFormed_eq => IsWellFormed pre x tr
-grind_pattern [grind_later] single_message_send_state.IsWellFormed_eq => IsWellFormed pre x tr
+grind_pattern [grind_mono] single_message_send_state.IsWellFormed_eq => IsWellFormed pre x tr
 
 
 public
-instance single_message_receive_state.ps : ParseableSerializeable single_message_receive_state := .make <|
+instance single_message_receive_state.ps : ParseableSerializable single_message_receive_state := .mk <|
   .triviallyIsomorphic
   (.bytes)
   (fun payload => { msg:={payload}} )
@@ -145,10 +145,10 @@ theorem single_message_receive_state.IsWellFormed_eq
   Comparse.IsWellFormed pre x tr =
     pre x.msg.payload tr
 := by
-  simp [Comparse.IsWellFormed, Comparse.ParseableSerializeable.mf]
+  simp [Comparse.IsWellFormed, Comparse.ParseableSerializable.mf]
 
 grind_pattern single_message_receive_state.IsWellFormed_eq => IsWellFormed pre x tr
-grind_pattern [grind_later] single_message_receive_state.IsWellFormed_eq => IsWellFormed pre x tr
+grind_pattern [grind_mono] single_message_receive_state.IsWellFormed_eq => IsWellFormed pre x tr
 
 
 end Formats
@@ -159,17 +159,17 @@ public section ExecTraceConfig
 
 public
 class HasExecTrace extends HasExecBytes where
-  [traceExec: ExecTraceTypes]
-  [traceExec0: ExecTraceTypes.Has Network.ExecEntryT]
-  [traceExec1: ExecTraceTypes.Has Communication.Confidential.ExecEntryT]
-  [traceExec2: ExecTraceTypes.Has Communication.Confidential.Compromise.ExecEntryT]
-  [traceExec3: ExecTraceTypes.Has Communication.Confidential.AttackerLearns.ExecEntryT]
-  [traceExec4: ExecTraceTypes.Has Random.ExecEntryT]
-  [traceExec5: ExecTraceTypes.Has (ProtocolEvent.ExecEntryT single_message_send_event)]
-  [traceExec6: ExecTraceTypes.Has (ProtocolEvent.ExecEntryT single_message_receive_event)]
-  [traceExec7: ExecTraceTypes.Has (PersistentLocalState.CompromisableState.ExecEntryT single_message_send_state)]
-  [traceExec8: ExecTraceTypes.Has (PersistentLocalState.CompromisableState.ExecEntryT single_message_receive_state)]
-  [attBase: BaseAttackerKnowledge]
+  [traceExec: ExecTrace.Def]
+  [traceExec0: ExecTrace has% Network]
+  [traceExec1: ExecTrace has% Communication.Confidential]
+  [traceExec2: ExecTrace has% Communication.Confidential.Compromise]
+  [traceExec3: ExecTrace has% Communication.Confidential.AttackerLearns]
+  [traceExec4: ExecTrace has% Random]
+  [traceExec5: ExecTrace has% ProtocolEvent single_message_send_event]
+  [traceExec6: ExecTrace has% ProtocolEvent single_message_receive_event]
+  [traceExec7: ExecTrace has% PersistentLocalState.CompromisableState single_message_send_state]
+  [traceExec8: ExecTrace has% PersistentLocalState.CompromisableState single_message_receive_state]
+  [attBase: Trace.BaseAttackerKnows.Def]
 
 attribute [reducible, scoped instance] HasExecTrace.traceExec
 attribute [reducible, scoped instance] HasExecTrace.traceExec0
@@ -219,12 +219,12 @@ variable [HasExecTrace]
 
 -- Future work: the following section is boilerplate that could be meta-programmed
 @[expose] public section
-def prepare_message.reachability: ReachabilityConfig := .make (fun (sender, receiver) => prepare_message sender receiver)
-def send_message.reachability: ReachabilityConfig := .make (fun (sender, receiver, state_handle) => send_message sender receiver state_handle)
-def receive_message.reachability: ReachabilityConfig := .make (fun (sender, receiver, state_handle) => receive_message sender receiver state_handle)
+def prepare_message.transitionSystem: TransitionSystem := .make (fun (sender, receiver) => prepare_message sender receiver)
+def send_message.transitionSystem: TransitionSystem := .make (fun (sender, receiver, state_handle) => send_message sender receiver state_handle)
+def receive_message.transitionSystem: TransitionSystem := .make (fun (sender, receiver, state_handle) => receive_message sender receiver state_handle)
 end
 
-#combine into ReachabilityConfig from
+#combine into TransitionSystem from
   Network,
   Communication.Confidential,
   prepare_message,

@@ -43,36 +43,36 @@ def honestProtocolRun: Traceful Unit := do
 def honestProtocolRun_trace := (honestProtocolRun.run Trace.empty).snd.val
 
 theorem honestProtocolRun_preservesReachability
-  : honestProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
+  : honestProtocolRun.PreservesReachability transitionSystem (fun _ => True) (fun _ _ => True)
 := by
   unfold honestProtocolRun
 
   intro tr reach _
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base prepare_message.reachability _ (alice, bob)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step prepare_message.transitionSystem _ (alice, bob)
   . assumption
   . assumption
 
   intro i tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base send_message.reachability _ (alice, bob, i)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step send_message.transitionSystem _ (alice, bob, i)
   . assumption
   . assumption
 
   intro j tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base receive_message.reachability _ (alice, bob, j)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
   . assumption
   . assumption
 
   intro j tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_pure
+  apply Traceful.PreservesReachabilityFrom.pure
   grind
   grind
 
 theorem honestProtocolRun_properties:
   let tr := (honestProtocolRun.run Trace.empty).snd.val
-  tr.Reachable reachability ∧
+  tr.Reachable transitionSystem ∧
   ∃ (tr1 tr2 : Nat) (msg : single_message),
   tr1 ≤ tr2
   ∧ tr.EventLoggedAt (single_message_send_event.mk alice bob msg) tr1
@@ -120,48 +120,48 @@ def compromisedConfidentiality_trace := (compromisedConfidentialityProtocolRun.r
 #guard (compromisedConfidentialityProtocolRun.run Trace.empty).fst.isSome
 
 theorem compromisedConfidentialityProtocolRun_preservesReachability
-  : compromisedConfidentialityProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
+  : compromisedConfidentialityProtocolRun.PreservesReachability transitionSystem (fun _ => True) (fun _ _ => True)
 := by
   unfold compromisedConfidentialityProtocolRun
   intro tr tr_inv _
 
   -- prepare_message
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base prepare_message.reachability _ (alice, bob)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step prepare_message.transitionSystem _ (alice, bob)
   . assumption
   . assumption
   intro i tr post tr_inv le
 
   -- send_message
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base send_message.reachability _ (alice, bob, i)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step send_message.transitionSystem _ (alice, bob, i)
   . assumption
   . assumption
   intro j tr post tr_inv le
 
   -- compromiseParticipant
-  apply Traceful.PreservesReachabilityFrom_bind
-  -- . apply Traceful.PreservesReachability_base Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality.reachability _ (bob)
+  apply Traceful.PreservesReachabilityFrom.bind
+  -- . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality.transitionSystem _ (bob)
   . apply Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality.preservesReachability _ (bob)
   . assumption
   . assumption
   intro c tr post tr_inv le
 
   -- receiveAuthenticatedConfidential
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base Communication.AuthenticatedConfidential.receiveAuthenticatedConfidentialAttacker.reachability _ (alice, bob, j, c)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.receiveAuthenticatedConfidentialAttacker.transitionSystem _ (alice, bob, j, c)
   . assumption
   . assumption
   intro msg' tr post tr_inv le
 
   -- receive_message
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base receive_message.reachability _ (alice, bob, j)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
   . assumption
   . assumption
   intro j tr post tr_inv le
 
-  apply Traceful.PreservesReachabilityFrom_pure
+  apply Traceful.PreservesReachabilityFrom.pure
   . grind
   . trivial
   done
@@ -169,7 +169,7 @@ theorem compromisedConfidentialityProtocolRun_preservesReachability
 theorem compromisedConfidentialityProtocolRun_properties:
   let tr := (compromisedConfidentialityProtocolRun.run Trace.empty).snd.val
   let bytes := (compromisedConfidentialityProtocolRun.run Trace.empty).fst.get (by native_decide)
-  tr.Reachable reachability ∧
+  tr.Reachable transitionSystem ∧
   ∃ (tr1 : Nat),
     Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt tr alice bob bytes tr1
     ∧ bytes.AttackerKnows tr
@@ -183,7 +183,7 @@ theorem compromisedConfidentialityProtocolRun_properties:
       native_decide
     . let bytes := (compromisedConfidentialityProtocolRun.run Trace.empty).fst.get (by native_decide)
       -- bytes were put onto network
-      apply Trace.MessageSentAt_implies_AttackerKnows _ _ 5
+      apply Trace.attackerKnows_of_messageSentAt _ _ 5
       -- QUESTION: cannot native_decide on MessageSentAt
       -- rw[Trace.MessageSentAt]
       -- native_decide
@@ -234,43 +234,43 @@ def compromised_from_attacker_trace := (compromised_from_attackerProtocolRun.run
 #eval (traceToStr compromised_from_attacker_trace)
 
 theorem compromised_from_attackerProtocolRun_preservesReachability
-  : compromised_from_attackerProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
+  : compromised_from_attackerProtocolRun.PreservesReachability transitionSystem (fun _ => True) (fun _ _ => True)
 := by
   unfold compromised_from_attackerProtocolRun
   intro i tr tr_inv
 
   -- compromiseParticipant
-  apply Traceful.PreservesReachabilityFrom_bind
-  -- . apply Traceful.PreservesReachability_base Communication.AuthenticatedConfidential.compromiseParticipantAuthentication.reachability _ (alice)
+  apply Traceful.PreservesReachabilityFrom.bind
+  -- . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.compromiseParticipantAuthentication.transitionSystem _ (alice)
   . apply Communication.AuthenticatedConfidential.compromiseParticipantAuthentication.preservesReachability _ (alice)
   . assumption
   . assumption
   intro c tr post tr_inv le
 
   -- sendAuthenticatedConfidentialAttacker
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base Communication.AuthenticatedConfidential.sendAuthenticatedConfidentialAttacker.reachability _ (alice,bob,msg,c)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.sendAuthenticatedConfidentialAttacker.transitionSystem _ (alice,bob,msg,c)
   . assumption
   . have := Literal.attacker_knows_literalToBytes "evil message".toByteArray tr
     exact this
   intro j tr post tr_inv le
 
   -- receiveAuthenticatedConfidential
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base receive_message.reachability _ (alice, bob, j)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
   . assumption
-  . unfold receive_message.reachability
+  . unfold receive_message.transitionSystem
     simp
 
   intro j tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_pure
+  apply Traceful.PreservesReachabilityFrom.pure
   . grind
   . grind
   done
 
 theorem compromised_from_attackerProtocolRun_properties:
   let tr := (compromised_from_attackerProtocolRun.run Trace.empty).snd.val
-  tr.Reachable reachability ∧
+  tr.Reachable transitionSystem ∧
   (∃ (tr1 : Nat), Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt tr alice bob msg tr1) ∧
   (∃ (tr2 : Nat), tr.EventLoggedAt ({sender:=alice, receiver:=bob, msg:={payload:=msg}} : single_message_receive_event) tr2)
   ∧ msg.AttackerKnows tr

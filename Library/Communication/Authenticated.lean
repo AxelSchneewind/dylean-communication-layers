@@ -2,6 +2,7 @@ module
 
 public import DY.Trace
 public import DY.Bytes
+public import DY.Bytes.AttackerKnowledge
 public import DY.Actions.PersistentLocalState
 import DY.Meta.Step
 
@@ -14,7 +15,7 @@ public import DyleanExtensions.Actions.ProtocolEvent
 
 namespace DY.Communication.Authenticated
 
-variable [BytesFunctor]
+variable [Bytes.Def]
 
 section Execution
 
@@ -32,11 +33,11 @@ instance : Repr CommunicationCompromiseEvent where
   reprPrec e _ := "compromised: " ++ e.participant
 
 public
-abbrev ExecEntryT := CommunicationCompromiseEvent
+abbrev TracePart.Exec := CommunicationCompromiseEvent
 
 end Compromise
 
-variable [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
+variable [ExecTrace.Def] [ExecTrace has% Compromise]
 
 public
 def compromiseParticipant (participant : Participant): Traceful Nat := do
@@ -51,7 +52,7 @@ public
 def participantCompromised (tr : ExecTrace) (participant : Participant) : Prop
   := ∃ i, participantCompromisedAt tr participant i
 
-omit [BytesFunctor]
+omit [Bytes.Def]
 @[grind .]
 public
 theorem participantCompromisedAt_implies_participantCompromised
@@ -64,33 +65,33 @@ end compromise
 
 
 public
-structure ExecEntryT where
+structure TracePart.Exec where
   payload : Bytes
   sender : Participant
   receiver : Participant
   deriving DecidableEq
 
 public
-instance [Repr Bytes] : Repr ExecEntryT where
+instance [Repr Bytes] : Repr TracePart.Exec where
   reprPrec e _ := "communication: " ++ (repr e.payload) ++ " (" ++ e.sender ++ " → " ++ e.receiver ++ ")"
 
-variable [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
+variable [ExecTrace.Def] [ExecTrace.Has TracePart.Exec]
 
 public
-def sendAuthenticatedAttacker [ExecTraceTypes.Has Compromise.ExecEntryT] (sender receiver : Participant) (msg: Bytes) (comp_handle: Nat): Traceful Nat := do
-  let comp_entry: Compromise.ExecEntryT ← getEntryExtended comp_handle
+def sendAuthenticatedAttacker [ExecTrace has% Compromise] (sender receiver : Participant) (msg: Bytes) (comp_handle: Nat): Traceful Nat := do
+  let comp_entry: Compromise.TracePart.Exec ← getEntryExtended comp_handle
   guard (comp_entry.participant = sender)
-  let entry: ExecEntryT := {sender, receiver, payload:=msg}
+  let entry: TracePart.Exec := {sender, receiver, payload:=msg}
   appendEntry entry
 
 public
 def sendAuthenticated (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
-  let entry: ExecEntryT := {sender, receiver, payload:=msg}
+  let entry: TracePart.Exec := {sender, receiver, payload:=msg}
   appendEntry entry
 
 public
 def receiveAuthenticated (sender : Participant) (handle: Nat): Traceful Bytes := do
-  let entry: ExecEntryT ← getEntryExtended handle
+  let entry: TracePart.Exec ← getEntryExtended handle
   guard (entry.sender = sender)
   return entry.payload
 
@@ -100,7 +101,7 @@ def receiveAuthenticated (sender : Participant) (handle: Nat): Traceful Bytes :=
 @[expose, grind]
 public
 def authenticatedMessageSentAt (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat) :=
-  tr.at? i = some ({payload:=bytes, sender, receiver} : ExecEntryT)
+  tr.at? i = some ({payload:=bytes, sender, receiver} : TracePart.Exec)
 
 @[expose, simp, grind]
 public
@@ -108,71 +109,71 @@ def authenticatedMessageSent (tr : ExecTrace) (sender receiver : Participant) (b
   exists i, authenticatedMessageSentAt tr sender receiver bytes i
 
 public
-theorem authenticatedMessageSentAt_le (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
+theorem authenticatedMessageSent.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2
     → authenticatedMessageSentAt tr1 sender receiver bytes i
     → authenticatedMessageSentAt tr2 sender receiver bytes i
-  := by unfold authenticatedMessageSentAt; grind[Trace.at?_le]
+  := by unfold authenticatedMessageSentAt; grind[Trace.at?.mono]
 
-grind_pattern [grind_later] authenticatedMessageSentAt_le =>
+grind_pattern [grind_mono] authenticatedMessageSent.mono =>
 tr1 ≤ tr2, authenticatedMessageSentAt tr1 sender receiver bytes i
 
 public
-theorem authenticatedMessageSentAt_le' (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
+theorem authenticatedMessageSent.mono' (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2
     → authenticatedMessageSentAt tr2 sender receiver bytes i
     → i < tr1.length
     → authenticatedMessageSentAt tr1 sender receiver bytes i
-  := by unfold authenticatedMessageSentAt; grind[Trace.at?_eq_some]
+  := by unfold authenticatedMessageSentAt; grind[Trace.at?_eq_some_iff]
 
-grind_pattern [grind_later] authenticatedMessageSentAt_le' =>
+grind_pattern [grind_mono] authenticatedMessageSent.mono' =>
 tr1 ≤ tr2, i < tr1.length, authenticatedMessageSentAt tr1 sender receiver bytes i
 
 public
-theorem authenticatedMessageSent_le (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
+theorem authenticatedMessage.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
   : tr1 ≤ tr2
     → authenticatedMessageSent tr1 sender receiver bytes
     → authenticatedMessageSent tr2 sender receiver bytes
   := by
     unfold authenticatedMessageSent
-    have := authenticatedMessageSentAt_le tr1 tr2 sender receiver bytes
-    grind[authenticatedMessageSentAt_le]
+    have := authenticatedMessageSent.mono tr1 tr2 sender receiver bytes
+    grind[authenticatedMessageSent.mono]
 
-grind_pattern [grind_later] authenticatedMessageSent_le =>
+grind_pattern [grind_mono] authenticatedMessage.mono =>
 tr1 ≤ tr2, authenticatedMessageSent tr1 sender receiver bytes
 
 
 section AttackerKnows
 
 public
-def baseAttackerKnowledge [ExecTraceTypes] : SubBaseAttackerKnowledge ExecEntryT where
-  attackerKnows _tr entry msg := entry.payload = msg
+def TracePart.baseAttackerKnows [ExecTrace.Def] : Trace.BaseAttackerKnows.Part TracePart.Exec where
+  AttackerKnows _tr entry msg := entry.payload = msg
 
 public
-def Compromise.baseAttackerKnowledge [ExecTraceTypes] : SubBaseAttackerKnowledge Compromise.ExecEntryT where
-  attackerKnows _tr _entry _msg := False
+def Compromise.TracePart.baseAttackerKnows [ExecTrace.Def] : Trace.BaseAttackerKnows.Part Compromise.TracePart.Exec where
+  AttackerKnows _tr _entry _msg := False
 
 variable
-    [BaseAttackerKnowledge] [AttackerKnowledge]
-    [BaseAttackerKnowledge.Has baseAttackerKnowledge]
+    [Trace.BaseAttackerKnows.Def] [Bytes.AttackerKnows.Def]
+    [Trace.BaseAttackerKnows.Has TracePart.baseAttackerKnows]
 
 @[grind .]
 public
-theorem authenticatedMessageSentAt_implies_attackerKnows
+theorem authenticatedattackerKnows_of_messageSentAt
     (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : authenticatedMessageSentAt tr sender receiver bytes i
     → bytes.AttackerKnows tr
   := by
     intro h
     simp[authenticatedMessageSentAt] at h
-    apply Bytes.AttackerKnows.prove_from_base
-    apply Trace.prove_BaseAttackerKnows baseAttackerKnowledge
+    apply Bytes.AttackerKnows.of_base
+    apply Trace.BaseAttackerKnows.intro TracePart.baseAttackerKnows
     . exact h
-    . grind[baseAttackerKnowledge]
+    . grind[TracePart.baseAttackerKnows]
 
 @[grind .]
 public
-theorem authenticatedMessageSent_implies_attackerKnows
+theorem authenticatedMessageSent_implies_AttackerKnows
     (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
   : authenticatedMessageSent tr sender receiver bytes
     → bytes.AttackerKnows tr
@@ -180,25 +181,25 @@ theorem authenticatedMessageSent_implies_attackerKnows
     intro h
     simp[authenticatedMessageSent, authenticatedMessageSentAt] at h
     obtain ⟨ i, h ⟩ := h
-    apply Bytes.AttackerKnows.prove_from_base
-    apply Trace.prove_BaseAttackerKnows baseAttackerKnowledge
+    apply Bytes.AttackerKnows.of_base
+    apply Trace.BaseAttackerKnows.intro TracePart.baseAttackerKnows
     . exact h
-    . grind[baseAttackerKnowledge]
+    . grind[TracePart.baseAttackerKnows]
 
 end AttackerKnows
 
 
-variable [ExecTraceTypes.Has Compromise.ExecEntryT]
-omit [BytesFunctor]
+variable [ExecTrace has% Compromise]
+omit [Bytes.Def]
 
 public
-theorem participantCompromisedAt_le
+theorem participantCompromised.mono
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
     → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
   := by unfold participantCompromisedAt; grind
 
-grind_pattern [grind_later] participantCompromisedAt_le =>
+grind_pattern [grind_mono] participantCompromised.mono =>
 tr1 ≤ tr2, participantCompromisedAt tr1 participant i
 
 
@@ -208,7 +209,7 @@ theorem participantCompromised_le
     tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
     := by unfold participantCompromised participantCompromisedAt; grind
 
-grind_pattern [grind_later] participantCompromised_le =>
+grind_pattern [grind_mono] participantCompromised_le =>
 tr1 ≤ tr2, participantCompromised tr1 participant
 
 
@@ -221,66 +222,66 @@ section Proof
 namespace Compromise
 
 public
-abbrev ProofEntryT := ExecEntryT
+abbrev TracePart.Proof := TracePart.Exec
 
 public
-instance: ErasableProofEntry ExecEntryT ProofEntryT := ErasableProofEntry.default ExecEntryT
+instance: ProofTrace.Part TracePart.Exec TracePart.Proof := ProofTrace.Part.default TracePart.Exec
 
 public
-instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
+instance: ExecEntryAssociatedWithProofEntry TracePart.Exec TracePart.Proof where
 
 public
 instance
-  [ExecTraceTypes] [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes]
-  : SubTraceInvariant ProofEntryT
+  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec]
+  [ProofTrace.Def]
+  : Trace.Invariant.Part TracePart.Proof
 where
-  invariant _ _ := True
+  Invariant _ _ := True
 
 end Compromise
 
 public
-abbrev ProofEntryT := ExecEntryT
+abbrev TracePart.Proof := TracePart.Exec
 
 public
-instance: ErasableProofEntry ExecEntryT ProofEntryT := ErasableProofEntry.default ExecEntryT
+instance: ProofTrace.Part TracePart.Exec TracePart.Proof := ProofTrace.Part.default TracePart.Exec
 
 public
-instance: ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT where
+instance: ExecEntryAssociatedWithProofEntry TracePart.Exec TracePart.Proof where
 
 
 public
-class CommunicationInvariants [BytesFunctor] [ExecTraceTypes] [ProofTraceTypes] where
+class CommunicationInvariants [Bytes.Def] [ExecTrace.Def] [ProofTrace.Def] where
   authenticated : ProofTrace → Participant → Participant → Bytes → Prop
 
-  authenticated_later : ∀ tr1 tr2 sender receiver payload,
+  authenticated_mono : ∀ tr1 tr2 sender receiver payload,
     tr1 ≤ tr2 → authenticated tr1 sender receiver payload →
     authenticated tr2 sender receiver payload
 
-grind_pattern [grind_later] CommunicationInvariants.authenticated_later =>
+grind_pattern [grind_mono] CommunicationInvariants.authenticated_mono =>
 tr1 ≤ tr2, CommunicationInvariants.authenticated tr1 sender receiver payload
 
 
 -- entry invariant
 public
 instance
-  [ExecTraceTypes] [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes] [BytesInvariants]
+  [ExecTrace.Def] [ExecTrace has% Compromise]
+  [ProofTrace.Def] [Bytes.Invariants.Def]
   [CommunicationInvariants]
-  : SubTraceInvariant ProofEntryT
+  : Trace.Invariant.Part TracePart.Proof
 where
-  invariant tr entry :=
+  Invariant tr entry :=
     -- TODO: use IsWellFormed Bytes.Publishable entry instead?
     Bytes.Publishable entry.payload tr ∧
     (CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload ∨ participantCompromised tr.erase entry.sender)
 
 public
 theorem authenticatedMessageSentAt_imp_CommunicationInvariants
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
   [CommunicationInvariants]
-  [SubTraceInvariant Compromise.ProofEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT] [ProofTraceTypes.Has Compromise.ProofEntryT] [TraceInvariant.Has Compromise.ProofEntryT]
-  [ExecTraceTypes.Has ExecEntryT] [ProofTraceTypes.Has ProofEntryT] [TraceInvariant.Has ProofEntryT]
+  [Trace.Invariant.Part Compromise.TracePart.Proof]
+  [ExecTrace has% Compromise] [ProofTrace has% Compromise] [Trace.Invariant.Has Compromise.TracePart.Proof]
+  [ExecTrace.Has TracePart.Exec] [ProofTrace.Has TracePart.Proof] [Trace.Invariant.Has TracePart.Proof]
   (sender receiver: Participant) (bytes: Bytes)
   (i: Nat)
   (tr: ProofTrace)
@@ -290,92 +291,92 @@ theorem authenticatedMessageSentAt_imp_CommunicationInvariants
 := by
   intro h_inv h_ev
   have := Trace.invariant_at tr i (by grind [authenticatedMessageSentAt]) h_inv
-  suffices SubTraceInvariant.invariant (tr.prefix i) ({sender, receiver, payload:=bytes}:ExecEntryT) by
-    simp_all [SubTraceInvariant.invariant]
-  rewrite [← TraceInvariant.Has.inv_commutes]
-  simp [authenticatedMessageSentAt, Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase] at h_ev
+  suffices Trace.Invariant.Part.Invariant (tr.prefix i) ({sender, receiver, payload:=bytes}:TracePart.Exec) by
+    simp_all [Trace.Invariant.Part.Invariant]
+  rewrite [← Trace.Invariant.Has.invariant_commutes]
+  simp [authenticatedMessageSentAt, Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase] at h_ev
   grind
 
 public
 instance baseAttackerKnowledgeTheorem
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
   [CommunicationInvariants]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [SubTraceInvariant Compromise.ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]:
-  SubBaseAttackerKnowledgeTheorem ProofEntryT baseAttackerKnowledge
+  [ExecTrace has% Compromise]
+  [ProofTrace has% Compromise]
+  [Trace.Invariant.Part Compromise.TracePart.Proof]
+  [Trace.Invariant.Has Compromise.TracePart.Proof]
+  [ExecTrace.Has TracePart.Exec]
+  [ProofTrace.Has TracePart.Proof]
+  [Trace.Invariant.Has TracePart.Proof]:
+  Trace.publishable_of_baseAttackerKnows.Part TracePart.Proof TracePart.baseAttackerKnows
 where
   pf trBefore entry b := by
-    intro invBefore attackerKnows
-    simp [SubTraceInvariant.invariant] at invBefore
-    simp [baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
-    rw [←attackerKnows]
+    intro invBefore AttackerKnows
+    simp [Trace.Invariant.Part.Invariant] at invBefore
+    simp [TracePart.baseAttackerKnows, ProofTrace.Part.erase] at AttackerKnows
+    rw [←AttackerKnows]
     grind
 
 public
 instance Compromise.baseAttackerKnowledgeTheorem
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant] [BytesInvariants]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [SubTraceInvariant Compromise.ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
-  : SubBaseAttackerKnowledgeTheorem Compromise.ProofEntryT Compromise.baseAttackerKnowledge
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
+  [ExecTrace has% Compromise]
+  [ProofTrace.Has Compromise.TracePart.Proof]
+  [Trace.Invariant.Part Compromise.TracePart.Proof]
+  [Trace.Invariant.Has Compromise.TracePart.Proof]
+  : Trace.publishable_of_baseAttackerKnows.Part Compromise.TracePart.Proof Compromise.TracePart.baseAttackerKnows
 where
   pf trBefore entry b := by
-    intro invBefore attackerKnows
-    simp [baseAttackerKnowledge, ErasableProofEntry.erase] at attackerKnows
+    intro invBefore AttackerKnows
+    simp [TracePart.baseAttackerKnows, ProofTrace.Part.erase] at AttackerKnows
 
 @[instance]
 theorem compromiseParticipant.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
   [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace has% Compromise]
+  [ProofTrace.Has TracePart.Proof]
+  [ProofTrace.Has Compromise.TracePart.Proof]
+  [Trace.Invariant.Has TracePart.Proof]
+  [Trace.Invariant.Has Compromise.TracePart.Proof]
   (participant: Participant)
   : HoareTriple (compromiseParticipant participant) (fun _ => True) (fun _ tr => participantCompromised tr.erase participant )
 := by
   unfold compromiseParticipant
   let entry : Compromise.CommunicationCompromiseEvent := {participant}
   step with ⟨ fun _ => entry⟩ by
-    simp[SubTraceInvariant.invariant, ErasableProofEntry.erase]
+    simp[Trace.Invariant.Part.Invariant, ProofTrace.Part.erase]
     grind
   simp[participantCompromised, participantCompromisedAt]
   have h_at?_x : tr.at? x = some entry := by assumption
   -- TODO: make this a reusable theorem?
-  have h_erase_at?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some] at h_at?_x
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+  have h_at_erase?_x : tr.erase.at? x = some entry := by
+    simp[Trace.at?_eq_some_iff] at h_at?_x
+    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
     grind
   grind
 
 
 variable
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [Bytes.Invariants.Def]
   [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace has% Compromise]
+  [ProofTrace.Has TracePart.Proof]
+  [Trace.Invariant.Has TracePart.Proof]
 
 
 variable
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT] in
+  [ProofTrace.Has Compromise.TracePart.Proof]
+  [Trace.Invariant.Has Compromise.TracePart.Proof] in
 
 @[instance]
 public
 theorem sendAuthenticatedAttacker.proof
-  [BytesInvariantsProofs]
+  [Bytes.Invariants.Lawful]
   (sender receiver: Participant)
   (msg: Bytes) (comp_handle: Nat)
   : HoareTriple
@@ -393,28 +394,28 @@ theorem sendAuthenticatedAttacker.proof
   -- guard
   step
   -- appendEntry
-  let entry := ({sender, receiver, payload:=msg} : ExecEntryT)
+  let entry := ({sender, receiver, payload:=msg} : TracePart.Exec)
   step with ⟨ fun _ => entry ⟩ by
-    simp_all [ErasableProofEntry.erase, SubTraceInvariant.invariant]
+    simp_all [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant]
     grind
   unfold authenticatedMessageSentAt
   have h_at?_x : tr.at? x = some entry := by assumption
   -- TODO: make this a reusable theorem? (also needed for receiveAuthenticated)
-  have h_erase_at?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some] at h_at?_x
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+  have h_at_erase?_x : tr.erase.at? x = some entry := by
+    simp[Trace.at?_eq_some_iff] at h_at?_x
+    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
     grind
   grind
 
 public
-abbrev sendAuthenticated.pre (sender receiver : Participant) (msg: Bytes) (tr : ProofTrace) [BytesInvariantsProofs] : Prop :=
+abbrev sendAuthenticated.pre (sender receiver : Participant) (msg: Bytes) (tr : ProofTrace) [Bytes.Invariants.Lawful] : Prop :=
   msg.Publishable tr ∧ CommunicationInvariants.authenticated tr sender receiver msg
 
 
 @[instance]
 public
 theorem sendAuthenticated.proof
-  [BytesInvariantsProofs]
+  [Bytes.Invariants.Lawful]
   (sender receiver: Participant)
   (msg: Bytes)
   : HoareTriple
@@ -426,16 +427,16 @@ theorem sendAuthenticated.proof
   unfold sendAuthenticated
   dsimp only
   -- appendEntry
-  let entry := ({sender, receiver, payload:=msg} : ExecEntryT)
+  let entry := ({sender, receiver, payload:=msg} : TracePart.Exec)
   step with ⟨ fun _ => entry ⟩ by
-    simp_all [ErasableProofEntry.erase, SubTraceInvariant.invariant]
+    simp_all [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant]
     grind
   unfold authenticatedMessageSentAt
   have h_at?_x : tr.at? x = some entry := by assumption
   -- TODO: make this a reusable theorem? (also needed for receiveAuthenticated)
-  have h_erase_at?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some] at h_at?_x
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+  have h_at_erase?_x : tr.erase.at? x = some entry := by
+    simp[Trace.at?_eq_some_iff] at h_at?_x
+    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
     grind
   grind
 
@@ -448,7 +449,7 @@ abbrev receiveAuthenticated.post (sender : Participant) (handle: Nat) (msg: Byte
 @[instance]
 public
 theorem receiveAuthenticated.proof
-  [BytesInvariantsProofs]
+  [Bytes.Invariants.Lawful]
   (sender : Participant)
   (handle: Nat)
   : HoareTriple
@@ -461,16 +462,16 @@ theorem receiveAuthenticated.proof
   -- getEntry
   step
   -- get postcondition of getEntry
-  have h_entry : ∃ proofEntry:ProofEntryT,
-      entry = ErasableProofEntry.erase proofEntry ∧
-      SubTraceInvariant.invariant (tr.prefix handle) proofEntry ∧
+  have h_entry : ∃ proofEntry:TracePart.Proof,
+      entry = ProofTrace.Part.erase proofEntry ∧
+      Trace.Invariant.Part.Invariant (tr.prefix handle) proofEntry ∧
       tr.at? handle = some proofEntry := by grind
   have: entry.payload.Publishable tr := by
-    simp [ErasableProofEntry.erase, SubTraceInvariant.invariant] at h_entry
+    simp [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant] at h_entry
     grind
   have entry_at_handle : tr.erase.at? handle = some entry := by
-    simp[Trace.at?_eq_some, ErasableProofEntry.erase] at h_entry
-    simp[Trace.at?_eq_some, Trace.erase_at, ProofTrace.Entry.erase_eq_imp_exists, ErasableProofEntry.erase]
+    simp[Trace.at?_eq_some_iff, ProofTrace.Part.erase] at h_entry
+    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
     grind
   clear h_entry
   -- clear postcondition
@@ -483,7 +484,7 @@ theorem receiveAuthenticated.proof
   . grind
   . left
     refine ⟨ entry.receiver, ?_ ⟩
-    grind[ExecEntryT]
+    grind[TracePart.Exec]
 
 end Proof
 
@@ -492,47 +493,47 @@ section Reachability
 
 section
 
-omit [BytesFunctor]
+omit [Bytes.Def]
 
 @[expose]
 public section
 
 variable
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
   [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT] [ ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT] [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]  [TraceInvariant.Has Compromise.ProofEntryT]
-  [BaseAttackerKnowledge] [AttackerKnowledge]
+  [ExecTrace.Has TracePart.Exec] [ ExecTrace has% Compromise]
+  [ProofTrace.Has TracePart.Proof] [ProofTrace.Has Compromise.TracePart.Proof]
+  [Trace.Invariant.Has TracePart.Proof]  [Trace.Invariant.Has Compromise.TracePart.Proof]
+  [Trace.BaseAttackerKnows.Def] [Bytes.AttackerKnows.Def]
 
 
-def sendAuthenticatedAttacker.reachability: ReachabilityConfig where
+def sendAuthenticatedAttacker.transitionSystem: TransitionSystem where
   Input := Participant × Participant × Bytes × Nat
-  -- without participantCompromisedAt, cannot show ReachableImpliesInvariant as easily
+  -- without participantCompromisedAt, cannot show Trace.invariant_of_reachable.Part as easily
   PreCond input tr := input.snd.snd.fst.AttackerKnows tr ∧ participantCompromisedAt tr input.fst input.snd.snd.snd
   step input := ⟨ _, sendAuthenticatedAttacker input.fst input.snd.fst input.snd.snd.fst input.snd.snd.snd ⟩
 
-def receiveAuthenticated.reachability: ReachabilityConfig where
+def receiveAuthenticated.transitionSystem: TransitionSystem where
   Input := Participant × Nat
   PreCond _input _tr := True
   step input := ⟨ _, receiveAuthenticated input.fst input.snd ⟩
 
-def compromiseParticipant.reachability: ReachabilityConfig := .make (fun (participant) => compromiseParticipant participant)
+def compromiseParticipant.transitionSystem: TransitionSystem := .make (fun (participant) => compromiseParticipant participant)
 
 -- analogous to LongTermKeys
-def reachability.internal (i:Fin 3) : ReachabilityConfig := match i with
-      | 0 => compromiseParticipant.reachability
-      | 1 => receiveAuthenticated.reachability
-      | 2 => sendAuthenticatedAttacker.reachability
+def transitionSystem.internal (i:Fin 3) : TransitionSystem := match i with
+      | 0 => compromiseParticipant.transitionSystem
+      | 1 => receiveAuthenticated.transitionSystem
+      | 2 => sendAuthenticatedAttacker.transitionSystem
 
-def reachability : ReachabilityConfig :=
-  .combine reachability.internal
+def transitionSystem : TransitionSystem :=
+  .combine transitionSystem.internal
 
 -- required in order to use the individual configs directly
-public instance: ReachabilityConfig.HasStep compromiseParticipant.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 0) (.combine (reachability.internal))
-public instance: ReachabilityConfig.HasStep receiveAuthenticated.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 1) (.combine (reachability.internal))
-public instance: ReachabilityConfig.HasStep sendAuthenticatedAttacker.reachability reachability := inferInstanceAs <| ReachabilityConfig.HasStep (reachability.internal 2) (.combine (reachability.internal))
+public instance: TransitionSystem.HasStep compromiseParticipant.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 0) (.combine (transitionSystem.internal))
+public instance: TransitionSystem.HasStep receiveAuthenticated.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 1) (.combine (transitionSystem.internal))
+public instance: TransitionSystem.HasStep sendAuthenticatedAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 2) (.combine (transitionSystem.internal))
 
 end
 
@@ -541,61 +542,61 @@ end
 -- compromisedProtocolRun_preservesReachability needs postcondition of compromiseParticipant
 public
 theorem compromiseParticipant.preservesReachability
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  (config : ReachabilityConfig)
-  [ReachabilityConfig.Has reachability config]
+  [ExecTrace.Def]
+  [ExecTrace has% Compromise]
+  (config : TransitionSystem)
+  [TransitionSystem.Has transitionSystem config]
   (participant : Participant)
   : (compromiseParticipant participant).PreservesReachability config (fun _x => True) (fun i tr => participantCompromisedAt tr participant i) := by
   intro tr h_reach h_pre
   dsimp only[participantCompromisedAt]
   constructor
-  . have := Traceful.PreservesReachability_base compromiseParticipant.reachability config participant tr h_reach (by trivial)
+  . have := TransitionSystem.preservesReachability_step compromiseParticipant.transitionSystem config participant tr h_reach (by trivial)
     exact this.1
   . simp only [compromiseParticipant, appendEntry, Traceful.run_mk]
-    grind[Trace.at?_append]
+    grind[Trace.at?_append_length]
 
 public
 theorem sendAuthenticatedAttacker.preservesReachability
-  [BytesFunctor]
-  [ExecTraceTypes]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [BaseAttackerKnowledge] [AttackerKnowledge]
-  (config : ReachabilityConfig)
-  [ReachabilityConfig.Has reachability config]
+  [Bytes.Def]
+  [ExecTrace.Def]
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace has% Compromise]
+  [Trace.BaseAttackerKnows.Def] [Bytes.AttackerKnows.Def]
+  (config : TransitionSystem)
+  [TransitionSystem.Has transitionSystem config]
   (sender receiver : Participant) (msg : Bytes) (comp_handle: Nat)
   : (sendAuthenticatedAttacker sender receiver msg comp_handle).PreservesReachability config (fun tr => msg.AttackerKnows tr ∧ participantCompromisedAt tr sender comp_handle) (fun i tr => authenticatedMessageSentAt tr sender receiver msg i) := by
   intro tr h_reach h_pre
   dsimp only[authenticatedMessageSentAt]
   constructor
-  . have := Traceful.PreservesReachability_base sendAuthenticatedAttacker.reachability config (sender, receiver, msg, comp_handle) tr h_reach h_pre
+  . have := TransitionSystem.preservesReachability_step sendAuthenticatedAttacker.transitionSystem config (sender, receiver, msg, comp_handle) tr h_reach h_pre
     exact this.1
   . simp only [sendAuthenticatedAttacker, appendEntry, Traceful.run_bind, Traceful.run_mk]
-    grind[Trace.at?_append]
+    grind[Trace.at?_append_length]
 
 
 
 variable
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
-  [BytesInvariants] [BytesInvariantsProofs]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
   [CommunicationInvariants]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ExecTraceTypes.Has Compromise.ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [ProofTraceTypes.Has Compromise.ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
-  [TraceInvariant.Has Compromise.ProofEntryT]
-  [BaseAttackerKnowledge] [AttackerKnowledge]
-  [BaseAttackerKnowledgeTheorem] [AttackerKnowledgeTheorem]
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace has% Compromise]
+  [ProofTrace.Has TracePart.Proof]
+  [ProofTrace.Has Compromise.TracePart.Proof]
+  [Trace.Invariant.Has TracePart.Proof]
+  [Trace.Invariant.Has Compromise.TracePart.Proof]
+  [Trace.BaseAttackerKnows.Def] [Bytes.AttackerKnows.Def]
+  [Trace.publishable_of_baseAttackerKnows.Proof] [Bytes.publishable_of_attackerKnows.Proof]
 
-public instance: ReachableImpliesInvariant compromiseParticipant.reachability where
+public instance: Trace.invariant_of_reachable.Part compromiseParticipant.transitionSystem where
   pf input := by
     let participant := input
     apply HoareTriple.mk
     let pf := (compromiseParticipant.proof participant).pf
-    unfold hoareTriple at *
-    unfold compromiseParticipant.reachability
+    unfold Triple at *
+    unfold compromiseParticipant.transitionSystem
     simp
     simp at pf
     intro tr h_inv
@@ -603,38 +604,38 @@ public instance: ReachableImpliesInvariant compromiseParticipant.reachability wh
     refine ⟨ trp, ?_ ⟩
     grind
 
-public instance: ReachableImpliesInvariant receiveAuthenticated.reachability where
+public instance: Trace.invariant_of_reachable.Part receiveAuthenticated.transitionSystem where
   pf input := by
     have ⟨ sender, handle ⟩ := input
     apply HoareTriple.mk
     let pf := (receiveAuthenticated.proof sender handle).pf
-    unfold hoareTriple at *
-    unfold receiveAuthenticated.reachability
+    unfold Triple at *
+    unfold receiveAuthenticated.transitionSystem
     simp
     simp at pf
     simp[wp]
     simp[wp] at pf
-    grind[Bytes.AttackerKnows_implies_Publishable]
+    grind[Bytes.publishable_of_attackerKnows]
 
-public instance: ReachableImpliesInvariant sendAuthenticatedAttacker.reachability where
+public instance: Trace.invariant_of_reachable.Part sendAuthenticatedAttacker.transitionSystem where
   pf input := by
     have ⟨ sender, receiver, payload, comp_handle ⟩ := input
     apply HoareTriple.mk
     let pf := (sendAuthenticatedAttacker.proof sender receiver payload comp_handle).pf
-    unfold hoareTriple at *
-    unfold sendAuthenticatedAttacker.reachability
+    unfold Triple at *
+    unfold sendAuthenticatedAttacker.transitionSystem
     simp
     simp at pf
     simp[wp]
     simp[wp] at pf
-    grind[Bytes.AttackerKnows_implies_Publishable]
+    grind[Bytes.publishable_of_attackerKnows]
 
-public instance: ∀ i, ReachableImpliesInvariant (reachability.internal i)
-  | 0 => inferInstanceAs <| ReachableImpliesInvariant compromiseParticipant.reachability
-  | 1 => inferInstanceAs <| ReachableImpliesInvariant receiveAuthenticated.reachability
-  | 2 => inferInstanceAs <| ReachableImpliesInvariant sendAuthenticatedAttacker.reachability
+public instance: ∀ i, Trace.invariant_of_reachable.Part (transitionSystem.internal i)
+  | 0 => inferInstanceAs <| Trace.invariant_of_reachable.Part compromiseParticipant.transitionSystem
+  | 1 => inferInstanceAs <| Trace.invariant_of_reachable.Part receiveAuthenticated.transitionSystem
+  | 2 => inferInstanceAs <| Trace.invariant_of_reachable.Part sendAuthenticatedAttacker.transitionSystem
 
-public instance: ReachableImpliesInvariant (reachability) := inferInstanceAs (ReachableImpliesInvariant (.combine reachability.internal))
+public instance: Trace.invariant_of_reachable.Part (transitionSystem) := inferInstanceAs (Trace.invariant_of_reachable.Part (.combine transitionSystem.internal))
 
 end
 

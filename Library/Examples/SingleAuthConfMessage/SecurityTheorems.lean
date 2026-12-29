@@ -21,7 +21,7 @@ theorem message_authentication_and_confidentiality
       (sender receiver:Participant)
       (msg:single_message) (receive_time send_time : Nat)
     : ∀ (tr : ExecTrace),
-    tr.Reachable reachability →
+    tr.Reachable transitionSystem →
     (
         tr.EventLoggedAt ({sender, receiver, msg} : single_message_receive_event) receive_time →
         (tr.prefix receive_time).EventLogged ({sender, receiver, msg} : single_message_send_event) ∨
@@ -35,14 +35,14 @@ theorem message_authentication_and_confidentiality
           ∨ ∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr
         )
     ) := by
-      -- requires ReachableImpliesInvariant for Communication
+      -- requires Trace.invariant_of_reachable.Part for Communication
       apply Trace.apply_Reachable_implies_Invariant
       intro tr h_trinv
       constructor
       . -- authentication
         intro h_recv_event
         have event_invariant := Trace.EventLoggedAt_imp_EventInv _ receive_time _ h_trinv h_recv_event
-        simp [ProtocolEvent.EventInv.invariant] at event_invariant
+        simp [ProtocolEvent.EventInv.Invariant] at event_invariant
         obtain ⟨ e1, log | comp ⟩ := event_invariant
         . left
           assumption
@@ -53,10 +53,10 @@ theorem message_authentication_and_confidentiality
       . -- confidentiality
         intro h_send_event h_attackerknows
         have send_event_inv := Trace.EventLoggedAt_imp_EventInv _ send_time _ h_trinv h_send_event
-        simp [ProtocolEvent.EventInv.invariant] at send_event_inv
+        simp [ProtocolEvent.EventInv.Invariant] at send_event_inv
         simp_all[single_message_label]
         obtain ⟨ bytes_inv, send_event_inv ⟩ := send_event_inv
-        have : (msg.payload.label (tr.prefix send_time)).isCorrupt tr.erase := by grind
+        have : (msg.payload.label (tr.prefix send_time)).IsCorrupt tr.erase := by grind
         rw[send_event_inv] at this
         simp[Label.joinIsCorrupt] at this
         simp[Communication.AuthenticatedConfidential.ConfidentialCommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this

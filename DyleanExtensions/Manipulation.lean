@@ -22,7 +22,7 @@ namespace DY
 
 public
 def getEntry?
-  [ExecTraceTypes] {EntryT: Type} [ExecTraceTypes.Has EntryT]
+  [ExecTrace.Def] {EntryT: Type} [ExecTrace.Has EntryT]
   (timestamp: Nat)
   : Traceful (Option EntryT)
 :=
@@ -35,14 +35,14 @@ def getEntry?
 @[instance]
 public
 theorem getEntry?.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   {ExecEntryT ProofEntryT: Type}
   [ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT]
-  [ErasableProofEntry ExecEntryT ProofEntryT]
-  [SubTraceInvariant ProofEntryT]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
+  [ProofTrace.Part ExecEntryT ProofEntryT]
+  [Trace.Invariant.Part ProofEntryT]
+  [ExecTrace.Has ExecEntryT]
+  [ProofTrace.Has ProofEntryT]
+  [Trace.Invariant.Has ProofEntryT]
   (timestamp: Nat)
   : HoareTriple
     (getEntry? timestamp: Traceful (Option ExecEntryT))
@@ -51,25 +51,25 @@ theorem getEntry?.proof
       (entry.map
       ( fun x =>
         (∃ proofEntry: ProofEntryT,
-        x = ErasableProofEntry.erase proofEntry ∧
-        SubTraceInvariant.invariant (tr.prefix timestamp) proofEntry ∧
+        x = ProofTrace.Part.erase proofEntry ∧
+        Trace.Invariant.Part.Invariant (tr.prefix timestamp) proofEntry ∧
         tr.at? timestamp = some proofEntry)
       )).getD True
     )
 := by
   apply HoareTriple.mk
-  simp only [hoareTriple, wp, getEntry?, Traceful.run_mk]
+  simp only [Triple, wp, getEntry?, Traceful.run_mk]
   intro trProof h_pre h_inv
   exists trProof
   simp only [h_inv, Trace.le_refl, and_true]
   cases h: (trProof.at? timestamp: Option ProofEntryT)
-  · simp_all [ProofTrace.Entry.at?_eq_none_erase]
+  · simp_all [Trace.at?_erase_eq_none]
   rename_i proofEntry
   simp
-  have := ProofTrace.Entry.at?_eq_some_erase trProof timestamp proofEntry h
+  have := Trace.at?_erase_eq_some trProof timestamp proofEntry h
   simp[this]
-  rewrite [← TraceInvariant.Has.inv_commutes]
-  grind [Trace.at?_eq_some, Trace.invariant_at]
+  rewrite [← Trace.Invariant.Has.invariant_commutes]
+  grind [Trace.at?_eq_some_iff, Trace.invariant_at]
 
 
 
@@ -81,7 +81,7 @@ theorem getEntry?.proof
 -- there is a getEntry.proof already, so we have to define a new getEntry function
 public
 def getEntryExtended
-  [ExecTraceTypes] {EntryT: Type} [ExecTraceTypes.Has EntryT]
+  [ExecTrace.Def] {EntryT: Type} [ExecTrace.Has EntryT]
   (timestamp: Nat)
   : Traceful EntryT
 :=
@@ -92,30 +92,30 @@ def getEntryExtended
 
 @[expose, grind, simp]
 public def getEntryExtended.post
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   {ExecEntryT ProofEntryT: Type}
   [ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT]
-  [ErasableProofEntry ExecEntryT ProofEntryT]
-  [SubTraceInvariant ProofEntryT]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
+  [ProofTrace.Part ExecEntryT ProofEntryT]
+  [Trace.Invariant.Part ProofEntryT]
+  [ExecTrace.Has ExecEntryT]
+  [ProofTrace.Has ProofEntryT]
   (timestamp : Nat)
   (entry : ExecEntryT) (tr : ProofTrace) : Prop
 :=
       ∃ proofEntry: ProofEntryT,
-      entry = ErasableProofEntry.erase proofEntry ∧
-      SubTraceInvariant.invariant (tr.prefix timestamp) proofEntry ∧
+      entry = ProofTrace.Part.erase proofEntry ∧
+      Trace.Invariant.Part.Invariant (tr.prefix timestamp) proofEntry ∧
       tr.at? timestamp = some proofEntry
 
 public theorem getEntryExtended.post_le
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   {ExecEntryT : Type}
   [ExecEntryAssociatedWithProofEntry ExecEntryT ExecEntryT]
-  [ErasableProofEntry ExecEntryT ExecEntryT]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes.Has ExecEntryT]
-  [SubTraceInvariant ExecEntryT]
-  [TraceInvariant.Has ExecEntryT]
+  [ProofTrace.Part ExecEntryT ExecEntryT]
+  [ExecTrace.Has ExecEntryT]
+  [ProofTrace.Has ExecEntryT]
+  [Trace.Invariant.Part ExecEntryT]
+  [Trace.Invariant.Has ExecEntryT]
   (tr1 tr2 : ProofTrace)
   (timestamp : Nat) (entry : ExecEntryT)
   : tr1 ≤ tr2
@@ -124,20 +124,20 @@ public theorem getEntryExtended.post_le
   := by
     grind
 
-grind_pattern [grind_later] getEntryExtended.post_le =>
+grind_pattern [grind_mono] getEntryExtended.post_le =>
 tr1 ≤ tr2, getEntryExtended.post timestamp entry tr1
 
 @[instance]
 public
 theorem getEntryExtended.proof
-  [ExecTraceTypes] [ProofTraceTypes] [TraceInvariant]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   {ExecEntryT ProofEntryT: Type}
   [ExecEntryAssociatedWithProofEntry ExecEntryT ProofEntryT]
-  [ErasableProofEntry ExecEntryT ProofEntryT]
-  [SubTraceInvariant ProofEntryT]
-  [ExecTraceTypes.Has ExecEntryT]
-  [ProofTraceTypes.Has ProofEntryT]
-  [TraceInvariant.Has ProofEntryT]
+  [ProofTrace.Part ExecEntryT ProofEntryT]
+  [Trace.Invariant.Part ProofEntryT]
+  [ExecTrace.Has ExecEntryT]
+  [ProofTrace.Has ProofEntryT]
+  [Trace.Invariant.Has ProofEntryT]
   (timestamp: Nat)
   : HoareTriple
     (getEntryExtended timestamp: Traceful ExecEntryT)
@@ -145,7 +145,7 @@ theorem getEntryExtended.proof
     (fun entry tr => getEntryExtended.post timestamp entry tr)
 := by
   apply HoareTriple.mk
-  simp only [hoareTriple, wp, getEntryExtended, Traceful.run_mk]
+  simp only [Triple, wp, getEntryExtended, Traceful.run_mk]
   intro trProof h_pre h_inv
   exists trProof
   split
@@ -153,26 +153,26 @@ theorem getEntryExtended.proof
   simp only [h_inv, Trace.le_refl, and_true]
   rename_i trProof execEntry heq
   cases h: (tr_proof'.at? timestamp: Option ProofEntryT)
-  · simp_all [ProofTrace.Entry.at?_eq_none_erase]
+  · simp_all [Trace.at?_erase_eq_none]
   rename_i proofEntry
   exists proofEntry
-  have := ProofTrace.Entry.at?_eq_some_erase tr_proof' timestamp proofEntry h
+  have := Trace.at?_erase_eq_some tr_proof' timestamp proofEntry h
   constructor
   · grind
-  rewrite [← TraceInvariant.Has.inv_commutes]
-  grind [Trace.at?_eq_some, Trace.invariant_at]
+  rewrite [← Trace.Invariant.Has.invariant_commutes]
+  grind [Trace.at?_eq_some_iff, Trace.invariant_at]
 
 public
 theorem getEntryExtended.preservesReachability
-  [ExecTraceTypes] {EntryT: Type} [ExecTraceTypes.Has EntryT]
-  (config : ReachabilityConfig)
+  [ExecTrace.Def] {EntryT: Type} [ExecTrace.Has EntryT]
+  (config : TransitionSystem)
   (handle : Nat)
   : (getEntryExtended handle).PreservesReachability config (fun _tr => True) (fun (entry:EntryT) tr => tr.at? handle = some entry) := by
     intro tr h_reach h_pre
     constructor
     . simp
       exact h_reach
-    . grind[Trace.at?_append]
+    . grind[Trace.at?_append_length]
     done
 
 

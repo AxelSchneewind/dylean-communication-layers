@@ -34,36 +34,36 @@ def honestProtocolRun_trace := (honestProtocolRun.run Trace.empty).snd.val
 #eval traceToStr honestProtocolRun_trace
 
 theorem honestProtocolRun_preservesReachability
-  : honestProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
+  : honestProtocolRun.PreservesReachability transitionSystem (fun _ => True) (fun _ _ => True)
 := by
   unfold honestProtocolRun
 
   intro tr reach _
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base prepare_message.reachability _ (alice, bob)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step prepare_message.transitionSystem _ (alice, bob)
   . assumption
   . assumption
 
   intro i tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base send_message.reachability _ (alice, bob, i)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step send_message.transitionSystem _ (alice, bob, i)
   . assumption
   . assumption
 
   intro j tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base receive_message.reachability _ (alice, bob, j)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
   . assumption
   . assumption
 
   intro j tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_pure
+  apply Traceful.PreservesReachabilityFrom.pure
   grind
   grind
 
 theorem honestProtocolRun_properties
   : let tr := (honestProtocolRun.run Trace.empty).snd.val
-    tr.Reachable reachability ∧
+    tr.Reachable transitionSystem ∧
     ∃ (tr1 tr2 : Nat) (msg : single_message),
     tr1 ≤ tr2
     ∧ tr.EventLoggedAt (single_message_send_event.mk alice msg) tr1
@@ -83,7 +83,7 @@ theorem honestProtocolRun_properties
     . native_decide
     . native_decide
     suffices Communication.Authenticated.authenticatedMessageSentAt tr alice bob witness.payload 3 by
-      have := Communication.Authenticated.authenticatedMessageSentAt_implies_attackerKnows
+      have := Communication.Authenticated.authenticatedattackerKnows_of_messageSentAt
       grind
     simp[Communication.Authenticated.authenticatedMessageSentAt]
     native_decide
@@ -112,37 +112,37 @@ def compromisedProtocolRun : Traceful Unit := do
 def compromisedProtocolRun_trace := (compromisedProtocolRun.run Trace.empty).snd.val
 
 theorem compromisedProtocolRun_preservesReachability
-  : compromisedProtocolRun.PreservesReachability reachability (fun _ => True) (fun _ _ => True)
+  : compromisedProtocolRun.PreservesReachability transitionSystem (fun _ => True) (fun _ _ => True)
 := by
   unfold compromisedProtocolRun
 
   intro tr reach pre
-  apply Traceful.PreservesReachabilityFrom_bind
+  apply Traceful.PreservesReachabilityFrom.bind
   . apply Communication.Authenticated.compromiseParticipant.preservesReachability _ alice
   . assumption
   . assumption
   intro c tr post tr_inv le
 
   have : msg.AttackerKnows tr := by apply Literal.attacker_knows_literalToBytes
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base Communication.Authenticated.sendAuthenticatedAttacker.reachability _ (alice, bob, msg, c)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step Communication.Authenticated.sendAuthenticatedAttacker.transitionSystem _ (alice, bob, msg, c)
   . assumption
   . refine ⟨this, post⟩
 
   intro j tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_bind
-  . apply Traceful.PreservesReachability_base receive_message.reachability _ (alice, bob, j)
+  apply Traceful.PreservesReachabilityFrom.bind
+  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
   . assumption
   . assumption
 
   intro j tr post tr_inv le
-  apply Traceful.PreservesReachabilityFrom_pure
+  apply Traceful.PreservesReachabilityFrom.pure
   . grind
   . grind
 
 theorem compromisedProtocolRun_properties:
   let tr := (compromisedProtocolRun.run Trace.empty).snd.val
-  tr.Reachable reachability ∧
+  tr.Reachable transitionSystem ∧
   ∃ (tr1 tr2 : Nat),
   tr1 ≤ tr2
   ∧ Communication.Authenticated.participantCompromisedAt tr alice tr1

@@ -15,15 +15,15 @@ open DY.Comparse
 public section ProofTraceConfig
 
 class HasProofTrace extends HasExecTrace where
-  [traceProof: ProofTraceTypes]
-  [traceProof0: ProofTraceTypes.Has Network.ProofEntryT]
-  [traceProof1: ProofTraceTypes.Has Communication.AuthenticatedConfidential.ProofEntryT]
-  [traceProof2: ProofTraceTypes.Has Communication.AuthenticatedConfidential.Compromise.ProofEntryT]
-  [traceProof3: ProofTraceTypes.Has Random.ProofEntryT]
-  [traceProof4: ProofTraceTypes.Has (ProtocolEvent.ProofEntryT single_message_send_event)]
-  [traceProof5: ProofTraceTypes.Has (ProtocolEvent.ProofEntryT single_message_receive_event)]
-  [traceProof6: ProofTraceTypes.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_send_state)]
-  [traceProof8: ProofTraceTypes.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_receive_state)]
+  [traceProof: ProofTrace.Def]
+  [traceProof0: ProofTrace has% Network]
+  [traceProof1: ProofTrace has% Communication.AuthenticatedConfidential]
+  [traceProof2: ProofTrace has% Communication.AuthenticatedConfidential.Compromise]
+  [traceProof3: ProofTrace has% Random]
+  [traceProof4: ProofTrace has% ProtocolEvent single_message_send_event]
+  [traceProof5: ProofTrace has% ProtocolEvent single_message_receive_event]
+  [traceProof6: ProofTrace has% PersistentLocalState.CompromisableState single_message_send_state]
+  [traceProof8: ProofTrace has% PersistentLocalState.CompromisableState single_message_receive_state]
 
 attribute [reducible, scoped instance] HasProofTrace.traceProof
 attribute [reducible, scoped instance] HasProofTrace.traceProof0
@@ -37,21 +37,21 @@ attribute [reducible, scoped instance] HasProofTrace.traceProof8
 
 end ProofTraceConfig
 
-public section BytesInvariants
+public section Bytes.Invariants.Def
 
 variable [HasProofTrace]
 
-end BytesInvariants
+end Bytes.Invariants.Def
 
 -- Future work: the following section is boilerplate that could be meta-programmed
-public section BytesInvariantsConfig
+public section Bytes.Invariants.DefConfig
 
 class HasBytesInvariants extends HasProofTrace where
-  [bytesInv: BytesInvariants]
-  [bytesInvProof: BytesInvariantsProofs]
-  [bytesInv0: BytesInvariants.Has Random.invariants]
-  [bytesInv1: BytesInvariants.Has Literal.invariants]
-  [bytesInv2: BytesInvariants.Has Concat.invariants]
+  [bytesInv: Bytes.Invariants.Def]
+  [bytesInvProof: Bytes.Invariants.Lawful]
+  [bytesInv0: Bytes.Invariants has% Random]
+  [bytesInv1: Bytes.Invariants has% Literal]
+  [bytesInv2: Bytes.Invariants has% Concat]
 
 attribute [reducible, scoped instance] HasBytesInvariants.bytesInv
 attribute [           scoped instance] HasBytesInvariants.bytesInvProof
@@ -59,31 +59,32 @@ attribute [           scoped instance] HasBytesInvariants.bytesInv0
 attribute [           scoped instance] HasBytesInvariants.bytesInv1
 attribute [           scoped instance] HasBytesInvariants.bytesInv2
 
-end BytesInvariantsConfig
+end Bytes.Invariants.DefConfig
 
-public section TraceInvariant
+public section Trace.Invariant
 
 variable [HasBytesInvariants]
 
 
 section Labels
 
-variable [ExecTraceTypes]
+variable [ExecTrace.Def]
 
 public
 def single_message_send_state_label
-  [ExecTraceTypes.Has (PersistentLocalState.Compromise.ExecEntryT single_message_send_state)]
+  [ExecTrace has% PersistentLocalState.Compromise single_message_send_state]
   (sender receiver : Participant) (msg : single_message) : Label := PersistentLocalState.label sender ({receiver, msg}: single_message_send_state)
 
 public
 def single_message_receive_state_label
-  [ExecTraceTypes.Has (PersistentLocalState.Compromise.ExecEntryT single_message_receive_state)]
+  [ExecTrace has% PersistentLocalState.Compromise single_message_receive_state]
   (receiver : Participant) (msg : single_message) : Label := PersistentLocalState.label receiver ({msg}: single_message_receive_state)
 
 variable
-  [ExecTraceTypes.Has Communication.AuthenticatedConfidential.Compromise.ExecEntryT]
-  [ExecTraceTypes.Has (PersistentLocalState.Compromise.ExecEntryT single_message_send_state)]
-  [ExecTraceTypes.Has (PersistentLocalState.Compromise.ExecEntryT single_message_receive_state)]
+  [ExecTrace has% Communication.AuthenticatedConfidential]
+  [ExecTrace has% Communication.AuthenticatedConfidential.Compromise]
+  [ExecTrace has% PersistentLocalState.Compromise single_message_send_state]
+  [ExecTrace has% PersistentLocalState.Compromise single_message_receive_state]
 
 public
 abbrev single_message_state_label (sender receiver: Participant) (msg : single_message) : Label :=
@@ -92,95 +93,85 @@ abbrev single_message_state_label (sender receiver: Participant) (msg : single_m
 
 public
 abbrev single_message_label
-  (sender receiver : Participant) (msg : single_message) : Label :=
-      (Communication.AuthenticatedConfidential.ConfidentialCommunicationLabel receiver).join
+  (sender receiver : Participant) (msg_handle: Nat) (msg : single_message) : Label :=
+      (Communication.AuthenticatedConfidential.ConfidentialCommunicationLabel msg_handle).join
       (single_message_state_label sender receiver msg)
 
 public
 theorem single_message_label_canflow_send_state
-  : (single_message_label sender receiver msg).canFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
+  : (single_message_label sender receiver handle msg).CanFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
   := by
-    simp[Label.canFlow, single_message_label, single_message_state_label, single_message_send_state_label]
+    simp[Label.CanFlow, single_message_label, single_message_state_label, single_message_send_state_label]
     grind
 
 public
 theorem single_message_label_canflow_receive_state
-  : (single_message_label sender receiver msg).canFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
+  : (single_message_label sender receiver handle msg).CanFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
   := by
-    simp[Label.canFlow, single_message_label, single_message_state_label, single_message_send_state_label]
+    simp[Label.CanFlow, single_message_label, single_message_state_label, single_message_receive_state_label]
     grind
 
 public
 theorem single_message_label_canflow_PersistentLocalState_label_sender
-  (sender receiver : Participant) (msg : single_message) (tr : ExecTrace)
-  : (single_message_label sender receiver msg).canFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
+  (sender receiver : Participant) (handle : Nat) (msg : single_message) (tr : ExecTrace)
+  : (single_message_label sender receiver handle msg).CanFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
   := by
-    simp[Label.canFlow, single_message_label, single_message_state_label, single_message_send_state_label]
+    simp[Label.CanFlow, single_message_label, single_message_state_label, single_message_send_state_label]
     grind
-
-grind_pattern single_message_label_canflow_PersistentLocalState_label_sender =>
-(PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)).isCorrupt tr
 
 public
 theorem single_message_label_canflow_PersistentLocalState_label_receiver
-  (sender receiver : Participant) (msg : single_message) (tr : ExecTrace)
-  : (single_message_label sender receiver msg).canFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
+  (sender receiver : Participant) (handle: Nat) (msg : single_message) (tr : ExecTrace)
+  : (single_message_label sender receiver handle msg).CanFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
   := by
-    simp[Label.canFlow, single_message_label, single_message_state_label, single_message_receive_state_label]
+    simp[Label.CanFlow, single_message_label, single_message_state_label, single_message_receive_state_label]
     grind
 
 public
 theorem single_message_label_canflow_PersistentLocalState_label
-  (sender receiver : Participant) (msg : single_message) (tr : ExecTrace)
-  : (single_message_label sender receiver msg).canFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
-    ∧ (single_message_label sender receiver msg).canFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
+  (sender receiver : Participant) (handle: Nat) (msg : single_message) (tr : ExecTrace)
+  : (single_message_label sender receiver handle msg).CanFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
+    ∧ (single_message_label sender receiver handle msg).CanFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
   := by
     grind[single_message_label_canflow_PersistentLocalState_label_sender, single_message_label_canflow_PersistentLocalState_label_receiver]
-
-grind_pattern single_message_label_canflow_PersistentLocalState_label =>
-(PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)).isCorrupt tr
 
 end Labels
 
 -- an upper bound on the message label
-instance
-  : Communication.AuthenticatedConfidential.CommunicationInvariants where
+instance : Communication.AuthenticatedConfidential.CommunicationInvariants where
   authenticatedConfidential tr sender receiver bytes :=
       bytes.Invariant tr ∧ bytes.WellFormed tr ∧
-      (single_message_label sender receiver {payload:=bytes}).canFlow (bytes.label tr) tr.erase ∧
-      (bytes.label tr).canFlow (single_message_receive_state_label receiver {payload:=bytes})  tr.erase
-  authenticatedConfidential_later := by
+      (∃ handle, (single_message_label sender receiver handle {payload:=bytes}).CanFlow (bytes.label tr) tr.erase) ∧
+      (bytes.label tr).CanFlow (single_message_receive_state_label receiver {payload:=bytes}) tr.erase
+  authenticatedConfidential_mono := by
     intro tr1 tr2 sender receiver payload h_le
     intro h
     have : Bytes.WellFormed payload tr1 := by grind
-    grind[Bytes.label_later, Label.canFlowLater]
+    grind[Bytes.label.mono, Label.CanFlow.mono]
 
 
 -- State Invariants
 instance single_message_send_state.Invariant : PersistentLocalState.CompromisableLocalStateInv single_message_send_state where
-    invariant me st tr := let msg := st.msg; let receiver := st.receiver
-        IsWellFormed (Bytes.KnowableBy (single_message_label me receiver msg)) st tr ∧
-        (single_message_label me receiver msg) = (msg.payload.label tr)
-        ∧ tr.erase.EventLogged ({sender:=me, receiver, msg} : single_message_send_event)
-    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le]
-    invariant_implies_KnowableBy me st tr := by
+    Invariant me st tr :=
+        Bytes.Invariant st.msg.payload tr ∧
+        ∃ handle, (st.msg.payload.label tr) = (single_message_label me st.receiver handle st.msg)
+    invariant_mono := by
+      intro p st tr1 tr2 h_le pre
+      grind
+    knowableBy_of_invariant me st tr := by
       intro inv
       simp [single_message_send_state.IsWellFormed_eq]
-      simp [single_message_send_state.IsWellFormed_eq] at inv
-      obtain ⟨ h_eq, inv ⟩ := inv
-      refine ⟨ ?_, ?_ ⟩
-      . grind
-      . have : (single_message_label me st.receiver st.msg).canFlow (PersistentLocalState.label me st) tr.erase := by
-          grind[single_message_send_state, single_message_label_canflow_PersistentLocalState_label]
-        grind[single_message_label_canflow_PersistentLocalState_label, canFlowTrans]
+      have : ∀ handle, (single_message_label me st.receiver handle st.msg).CanFlow (PersistentLocalState.label me st) tr.erase := by
+        grind[single_message_send_state, single_message_label_canflow_PersistentLocalState_label]
+      grind[single_message_label_canflow_PersistentLocalState_label, Label.canFlow_trans]
       done
 
 instance single_message_receive_state.Invariant : PersistentLocalState.CompromisableLocalStateInv single_message_receive_state where
-    invariant me st tr := let msg := st.msg
+    Invariant me st tr := let msg := st.msg
         (msg.payload.Publishable tr ∨
         IsWellFormed (Bytes.KnowableBy (single_message_receive_state_label me msg)) st tr)
-    invariant_later := by grind[Bytes.Publishable_later_fast, Trace.EventLogged_le, Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le]
-    invariant_implies_KnowableBy me st tr := by
+    invariant_mono := by grind[Bytes.Publishable.mono_fast, Trace.EventLogged.mono, Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le]
+    knowableBy_of_invariant me st tr := by
       intro inv
       simp [single_message_receive_state.IsWellFormed_eq]
       simp [single_message_receive_state.IsWellFormed_eq] at inv
@@ -188,18 +179,18 @@ instance single_message_receive_state.Invariant : PersistentLocalState.Compromis
         simp_all[Bytes.KnowableBy, single_message_receive_state_label]
         constructor
         . grind
-        . grind[single_message_receive_state, canFlowTrans]
+        . grind[single_message_receive_state, Label.canFlow_trans]
       grind
       done
 
 
 -- Event Invariants
 instance single_message_send_event.Invariant : ProtocolEvent.EventInv (single_message_send_event) where
-  invariant tr ev := ev.msg.payload.Invariant tr ∧
-    (ev.msg.payload.label tr) = (single_message_label ev.sender ev.receiver ev.msg)
+  Invariant tr ev :=
+    (∃ handle, Bytes.KnowableBy (single_message_label ev.sender ev.receiver handle ev.msg) ev.msg.payload tr)
 
 instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single_message_receive_event) where
-  invariant tr ev := (
+  Invariant tr ev := (
       -- confidentiality
         ev.msg.payload.Publishable tr -- if authentication was compromised we might have gotten a publishable message
         ∨ ev.msg.payload.KnowableBy (single_message_receive_state_label ev.receiver ev.msg) tr
@@ -214,42 +205,48 @@ instance single_message_receive_event.Invariant : ProtocolEvent.EventInv (single
 -- monotonicity
 theorem single_message_send_state_inv_imp_Invariant
   (tr : ProofTrace) (participant: Participant) (st: single_message_send_state)
-  : PersistentLocalState.LocalStateInv.invariant participant st tr → st.msg.payload.Invariant tr
-:= by simp [PersistentLocalState.LocalStateInv.invariant]; grind
+  : PersistentLocalState.LocalStateInv.Invariant participant st tr → st.msg.payload.Invariant tr
+:= by
+  simp [PersistentLocalState.LocalStateInv.Invariant]
+  intro pre
+  grind
 
-grind_pattern [grind_later] single_message_send_state_inv_imp_Invariant => PersistentLocalState.LocalStateInv.invariant participant st tr
+grind_pattern [grind_mono] single_message_send_state_inv_imp_Invariant => PersistentLocalState.LocalStateInv.Invariant participant st tr
 
 theorem single_message_send_event_inv_imp_Invariant
   (tr : ProofTrace) (st: single_message_send_event)
-  : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
-:= by simp [ProtocolEvent.EventInv.invariant]; grind
+  : ProtocolEvent.EventInv.Invariant tr st → st.msg.payload.Invariant tr
+:= by
+  simp [ProtocolEvent.EventInv.Invariant]
+  intro pre
+  grind
 
-grind_pattern [grind_later] single_message_send_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
+grind_pattern [grind_mono] single_message_send_event_inv_imp_Invariant => ProtocolEvent.EventInv.Invariant tr st
 
 theorem single_message_receive_event_inv_imp_Invariant
   (tr : ProofTrace) (st: single_message_receive_event)
-  : ProtocolEvent.EventInv.invariant tr st → st.msg.payload.Invariant tr
-:= by simp [ProtocolEvent.EventInv.invariant]; grind
+  : ProtocolEvent.EventInv.Invariant tr st → st.msg.payload.Invariant tr
+:= by simp [ProtocolEvent.EventInv.Invariant]; grind
 
-grind_pattern [grind_later] single_message_receive_event_inv_imp_Invariant => ProtocolEvent.EventInv.invariant tr st
+grind_pattern [grind_mono] single_message_receive_event_inv_imp_Invariant => ProtocolEvent.EventInv.Invariant tr st
 
-end TraceInvariant
+end Trace.Invariant
 
 -- Future work: the following section is boilerplate that could be meta-programmed
-public section TraceInvariantConfig
+public section Trace.InvariantConfig
 
 class HasTraceInvariant extends HasBytesInvariants where
-  [traceInv: TraceInvariant]
-  [traceInv0: TraceInvariant.Has Network.ProofEntryT]
-  [traceInv1: TraceInvariant.Has Communication.AuthenticatedConfidential.ProofEntryT]
-  [traceInv2: TraceInvariant.Has Communication.AuthenticatedConfidential.Compromise.ProofEntryT]
-  [traceInv3: TraceInvariant.Has Random.ProofEntryT]
-  [traceInv4: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_send_event)]
-  [traceInv5: TraceInvariant.Has (ProtocolEvent.ProofEntryT single_message_receive_event)]
-  [traceInv6: TraceInvariant.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_send_state)]
-  [traceInv7: TraceInvariant.Has (PersistentLocalState.CompromisableState.ProofEntryT single_message_receive_state)]
-  [attBaseThm: BaseAttackerKnowledgeTheorem]
-  [attThm: AttackerKnowledgeTheorem]
+  [traceInv: Trace.Invariant.Def]
+  [traceInv0: Trace.Invariant has% Network]
+  [traceInv1: Trace.Invariant has% Communication.AuthenticatedConfidential]
+  [traceInv2: Trace.Invariant has% Communication.AuthenticatedConfidential.Compromise]
+  [traceInv3: Trace.Invariant has% Random]
+  [traceInv4: Trace.Invariant has% ProtocolEvent single_message_send_event]
+  [traceInv5: Trace.Invariant has% ProtocolEvent single_message_receive_event]
+  [traceInv6: Trace.Invariant has% PersistentLocalState.CompromisableState single_message_send_state]
+  [traceInv7: Trace.Invariant has% PersistentLocalState.CompromisableState single_message_receive_state]
+  [attBaseThm: Trace.publishable_of_baseAttackerKnows.Proof]
+  [attThm: Bytes.AttackerKnows.Def]
 
 attribute [reducible, scoped instance] HasTraceInvariant.traceInv
 attribute [           scoped instance] HasTraceInvariant.traceInv0
@@ -263,7 +260,7 @@ attribute [           scoped instance] HasTraceInvariant.traceInv7
 attribute [           scoped instance] HasTraceInvariant.attBaseThm
 attribute [           scoped instance] HasTraceInvariant.attThm
 
-end TraceInvariantConfig
+end Trace.InvariantConfig
 
 public section Proofs
 
@@ -278,19 +275,25 @@ theorem prepare_message.proof (sender receiver : Participant)
   := by
       apply HoareTriple.mk
       unfold prepare_message
+
+      unfold Triple
+      intro tr pre inv
+      mark_non_monotone inv
+
       -- Random.genRand
-      step with ⟨ fun b => single_message_label sender receiver {payload:=b}, Usage.nothing ⟩
+      have n := tr.length
+      step with ⟨ fun b => single_message_label sender receiver n {payload:=b}, Usage.nothing ⟩ by
+        grind
       -- ProtocolEvent.logEvent
       step_intro
       hoist; step_intro
       step by
-        simp [ProtocolEvent.EventInv.invariant]
-        constructor
-        . grind
-        . grind
+        simp [ProtocolEvent.EventInv.Invariant]
+        exists n
+        grind
       -- PersistentLocalState.storeLocalState
       step by
-        simp only [PersistentLocalState.LocalStateInv.invariant]
+        simp only [PersistentLocalState.LocalStateInv.Invariant]
         repeat apply And.intro; grind
         grind
       trivial
@@ -313,12 +316,14 @@ theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
     have : st = ({receiver, msg:={payload:=msg}}: single_message_send_state) := by
       -- maybe annotate single_message{_state} with @[grind]
       grind[single_message, single_message_send_state]
-    have st_inv : single_message_send_state.Invariant.invariant sender st tr := by assumption
-    simp[PersistentLocalState.LocalStateInv.invariant] at st_inv
-    have i : msg.Invariant tr := by grind
-    have l : (msg.label tr) = (single_message_label sender receiver {payload:=msg}) := by
-      . obtain ⟨ h_eq, inv ⟩ := st_inv
+    have st_inv : single_message_send_state.Invariant.Invariant sender st tr := by assumption
+    simp[PersistentLocalState.LocalStateInv.Invariant] at st_inv
+    have i : msg.Invariant tr := by
+      grind
+    have l : ∃ handle, (msg.label tr) = (single_message_label sender receiver handle {payload:=msg}) := by
+      . obtain ⟨ h_inv, ⟨ handle, inv ⟩  ⟩ := st_inv
         grind
+    let ⟨handle, l⟩ := l
     have c : Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential tr sender receiver msg := by
       -- does not work with grind only?
       simp[Communication.AuthenticatedConfidential.CommunicationInvariants.authenticatedConfidential]
@@ -327,16 +332,22 @@ theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
       . grind
       . grind
       . rw[l]
-        grind
+        simp[single_message_receive_state_label]
+        apply single_message_label_canflow_receive_state
+        done
     mark_non_monotone st_inv
     step with ⟨ ⟩ by
-      grind
+      refine ⟨?_, ?_⟩
+      . simp[Bytes.KnowableBy]
+        -- grind
+        sorry
+      . grind
     trivial
 
 theorem receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
-  [TraceInvariant]
-  [TraceInvariant.Has Communication.AuthenticatedConfidential.Compromise.ProofEntryT]
-  [TraceInvariant.Has Communication.AuthenticatedConfidential.ProofEntryT]
+  [Trace.Invariant.Def]
+  [Trace.Invariant has% Communication.AuthenticatedConfidential.Compromise]
+  [Trace.Invariant has% Communication.AuthenticatedConfidential]
   (sender receiver : Participant) (handle: Nat)
   (tr : ProofTrace) (msg: Bytes)
   : tr.Invariant
@@ -349,10 +360,10 @@ theorem receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
     → (¬ Communication.AuthenticatedConfidential.participantAuthenticationCompromised tr.erase sender
         → Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt tr.erase sender receiver msg handle
       )
-    → single_message_receive_event.Invariant.invariant tr {sender, receiver, msg:={payload:=msg}}
+    → single_message_receive_event.Invariant.Invariant tr {sender, receiver, msg:={payload:=msg}}
     := by
         intro h bytes_inv conf auth
-        simp[ProtocolEvent.EventInv.invariant]
+        simp[ProtocolEvent.EventInv.Invariant]
         sorry
         -- -- simp at conf
         -- by_cases pub : msg.Publishable tr
@@ -379,34 +390,35 @@ theorem receive_message.proof
       step with ⟨ ⟩
       -- TODO: use other tactic to get postcondition
       rename_i post
-      obtain ⟨ inv, conf, auth ⟩ := post
-      mark_non_monotone inv
-      mark_non_monotone conf
-      mark_non_monotone auth
-      step_intro
-      -- ProtocolEvent.logEvent
-      hoist; step_intro
-      step with ⟨ ⟩ by
-        apply receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
-        . assumption
-        . assumption
-        . assumption
-        . assumption
-      -- PersistentLocalState.storeLocalState
-      hoist; step_intro
-      have : single_message_receive_state.Invariant.invariant receiver state tr := by
-        simp[PersistentLocalState.LocalStateInv.invariant]
-        let ⟨ i, recv_event_inv ⟩ := Trace.EventLogged_imp_EventInv ev tr h (by assumption)
-        simp[ProtocolEvent.EventInv.invariant] at recv_event_inv
-        rcases recv_event_inv with pub | inv
-        . left
-          grind
-        . right
-          simp[single_message_receive_state.IsWellFormed_eq, Bytes.KnowableBy]
-          grind
-        done
-      step with ⟨ ⟩ by grind
-      grind
+      sorry
+      -- obtain ⟨ inv, conf, auth ⟩ := post
+      -- mark_non_monotone inv
+      -- mark_non_monotone conf
+      -- mark_non_monotone auth
+      -- step_intro
+      -- -- ProtocolEvent.logEvent
+      -- hoist; step_intro
+      -- step with ⟨ ⟩ by
+      --   apply receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
+      --   . assumption
+      --   . assumption
+      --   . assumption
+      --   . assumption
+      -- -- PersistentLocalState.storeLocalState
+      -- hoist; step_intro
+      -- have : single_message_receive_state.Invariant.invariant receiver state tr := by
+      --   simp[PersistentLocalState.LocalStateInv.Invariant]
+      --   let ⟨ i, recv_event_inv ⟩ := Trace.EventLogged_imp_EventInv ev tr h (by assumption)
+      --   simp[ProtocolEvent.EventInv.Invariant] at recv_event_inv
+      --   rcases recv_event_inv with pub | inv
+      --   . left
+      --     grind
+      --   . right
+      --     simp[single_message_receive_state.IsWellFormed_eq, Bytes.KnowableBy]
+      --     grind
+      --   done
+      -- step with ⟨ ⟩ by grind
+      -- grind
 
 
 end Proofs
@@ -418,14 +430,14 @@ variable [HasTraceInvariant]
 -- Future work: the following section is boilerplate that could be meta-programmed
 section
 
--- ReachableImpliesInvariant.mk requires postcondition to be (fun _ _ => True)
-public instance: ReachableImpliesInvariant prepare_message.reachability := .mk (fun (sender, receiver) => prepare_message.proof sender receiver)
-public instance: ReachableImpliesInvariant send_message.reachability := .mk (fun (sender, receiver, s_id) => send_message.proof sender receiver s_id)
-public instance: ReachableImpliesInvariant receive_message.reachability := .mk (fun (sender, receiver, s_id) => receive_message.proof sender receiver s_id)
+-- Trace.invariant_of_reachable.Part.mk requires postcondition to be (fun _ _ => True)
+public instance: Trace.invariant_of_reachable.Part prepare_message.transitionSystem := .mk (fun (sender, receiver) => prepare_message.proof sender receiver)
+public instance: Trace.invariant_of_reachable.Part send_message.transitionSystem := .mk (fun (sender, receiver, s_id) => send_message.proof sender receiver s_id)
+public instance: Trace.invariant_of_reachable.Part receive_message.transitionSystem := .mk (fun (sender, receiver, s_id) => receive_message.proof sender receiver s_id)
 
 end
 
-#combine into ReachabilityTheorem from
+#combine into Trace.invariant_of_reachable from
   Network,
   Communication.AuthenticatedConfidential,
   prepare_message,

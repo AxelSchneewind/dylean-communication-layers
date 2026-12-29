@@ -21,52 +21,34 @@ section State
 
 section Proof
 
-public
-theorem storeLocalState.preservesReachability
-  {StateT: Type}
-  [ExecTraceTypes] [ExecTraceTypes.Has (State.ExecEntryT StateT)]
-  (participant: Participant) (state: StateT)
-  (config : ReachabilityConfig)
-  [(PersistentGlobalState.reachability (LocalState StateT)).Has config]
-  : (storeLocalState participant state).PreservesReachability config
-    (fun _tr => True)
-    (fun index tr => tr.at? index = some (PersistentGlobalState.State.ExecEntryT.mk ({ participant, state }: LocalState StateT)))
-  := by
-  intro tr h_reach h_pre
-  constructor
-  . have := Traceful.PreservesReachability_base (PersistentGlobalState.reachability (LocalState StateT)) config ({participant, state}) tr h_reach (by trivial)
-    exact this.1
-  . grind[Trace.at?_append]
-
-
 
 public
 theorem getLocalState.preservesReachability
-  [BytesFunctor]
+  [Bytes.Def]
   {StateT: Type}
-  [ExecTraceTypes] [inst: ExecTraceTypes.Has (State.ExecEntryT StateT)]
+  [ExecTrace.Def] [inst: ExecTrace has% State StateT]
   (participant: Participant) (handle: Nat)
-  (config : ReachabilityConfig)
+  (config : TransitionSystem)
   : (getLocalState (StateT:=StateT) participant handle).PreservesReachability config
       (fun _tr => True)
-      (fun state tr => tr.at? handle = some (PersistentGlobalState.State.ExecEntryT.mk ({ participant, state }: LocalState StateT)))
+      (fun state tr => tr.at? handle = some (PersistentGlobalState.State.TracePart.Exec.mk ({ participant, state }: LocalState StateT)))
   := by
     unfold Traceful.PreservesReachability
     intro tr h_reach h_pre
 
-    apply Traceful.PreservesReachabilityFrom_bind
+    apply Traceful.PreservesReachabilityFrom.bind
     . apply PersistentGlobalState.getGlobalState.preservesReachability
     . assumption
     . assumption
     intro local_state tr_state h_post h_reach h_le
 
-    apply Traceful.PreservesReachabilityFrom_bind
+    apply Traceful.PreservesReachabilityFrom.bind
     . apply guard_preservesReachability
     . assumption
     . assumption
     intro _ tr h_post h_reach h_le
 
-    apply Traceful.PreservesReachabilityFrom_pure
+    apply Traceful.PreservesReachabilityFrom.pure
     . assumption
     . grind[LocalState]
     done

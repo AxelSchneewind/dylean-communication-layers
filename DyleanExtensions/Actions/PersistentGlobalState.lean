@@ -19,10 +19,10 @@ section State
 section Proof
 
 public
-def reachability
+def transitionSystem
   (StateT: Type)
-  [ExecTraceTypes] [ExecTraceTypes.Has (State.ExecEntryT StateT)]
- : ReachabilityConfig where
+  [ExecTrace.Def] [ExecTrace has% State StateT]
+ : TransitionSystem where
   Input := StateT
   PreCond _ _ := True
   step s := ⟨ _, storeGlobalState s ⟩
@@ -30,37 +30,37 @@ def reachability
 public
 theorem storeGlobalState.preservesReachability
   {StateT: Type}
-  [ExecTraceTypes] [ExecTraceTypes.Has (State.ExecEntryT StateT)]
+  [ExecTrace.Def] [ExecTrace has% State StateT]
   (state: StateT)
-  (config : ReachabilityConfig)
-  [(reachability StateT).Has config]
-  : (storeGlobalState state).PreservesReachability config (fun _tr => True) (fun index tr => tr.at? index = some (PersistentGlobalState.State.ExecEntryT.mk state)) := by
+  (config : TransitionSystem)
+  [(transitionSystem StateT).Has config]
+  : (storeGlobalState state).PreservesReachability config (fun _tr => True) (fun index tr => tr.at? index = some (PersistentGlobalState.State.TracePart.Exec.mk state)) := by
   intro tr h_reach h_pre
   constructor
-  . have := Traceful.PreservesReachability_base (reachability StateT) config state tr h_reach (by trivial)
+  . have := TransitionSystem.preservesReachability_step (transitionSystem StateT) config state tr h_reach (by trivial)
     exact this.1
-  . grind[Trace.at?_append]
+  . grind[Trace.at?_append_length]
 
 public
 theorem getGlobalState.preservesReachability
-  [BytesFunctor]
+  [Bytes.Def]
   {StateT: Type}
-  [ExecTraceTypes] [ExecTraceTypes.Has (State.ExecEntryT StateT)]
+  [ExecTrace.Def] [ExecTrace has% State StateT]
   (handle: Nat)
-  (config : ReachabilityConfig)
+  (config : TransitionSystem)
   : (getGlobalState (StateT:=StateT) handle).PreservesReachability config
       (fun _tr => True)
-      (fun state tr => tr.at? handle = some (PersistentGlobalState.State.ExecEntryT.mk state)) := by
+      (fun state tr => tr.at? handle = some (PersistentGlobalState.State.TracePart.Exec.mk state)) := by
   unfold Traceful.PreservesReachability
   intro tr h_reach h_pre
 
-  apply Traceful.PreservesReachabilityFrom_bind
+  apply Traceful.PreservesReachabilityFrom.bind
   . apply getEntry.preservesReachability
   . assumption
   . assumption
   intro state tr h_post h_reach h_le
 
-  apply Traceful.PreservesReachabilityFrom_pure
+  apply Traceful.PreservesReachabilityFrom.pure
   . assumption
   . assumption
   done

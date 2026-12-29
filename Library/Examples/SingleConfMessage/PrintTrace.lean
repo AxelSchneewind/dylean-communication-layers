@@ -9,7 +9,7 @@ open DY
 
 namespace DY.Example.SingleConfMessage
 
-def do_print [ExecTraceTypes]
+def do_print [ExecTrace.Def]
   {α : Type} (run : Traceful α) (toString : ExecTrace → String) : IO Bool := do
   let stdout ← IO.getStdout
   let (result, tr) := run.run DY.Trace.empty
