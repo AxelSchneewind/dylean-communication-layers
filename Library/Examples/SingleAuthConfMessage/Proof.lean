@@ -390,35 +390,35 @@ theorem receive_message.proof
       step with ⟨ ⟩
       -- TODO: use other tactic to get postcondition
       rename_i post
-      sorry
-      -- obtain ⟨ inv, conf, auth ⟩ := post
-      -- mark_non_monotone inv
-      -- mark_non_monotone conf
-      -- mark_non_monotone auth
-      -- step_intro
-      -- -- ProtocolEvent.logEvent
-      -- hoist; step_intro
-      -- step with ⟨ ⟩ by
-      --   apply receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
-      --   . assumption
-      --   . assumption
-      --   . assumption
-      --   . assumption
-      -- -- PersistentLocalState.storeLocalState
-      -- hoist; step_intro
-      -- have : single_message_receive_state.Invariant.invariant receiver state tr := by
-      --   simp[PersistentLocalState.LocalStateInv.Invariant]
-      --   let ⟨ i, recv_event_inv ⟩ := Trace.EventLogged_imp_EventInv ev tr h (by assumption)
-      --   simp[ProtocolEvent.EventInv.Invariant] at recv_event_inv
-      --   rcases recv_event_inv with pub | inv
-      --   . left
-      --     grind
-      --   . right
-      --     simp[single_message_receive_state.IsWellFormed_eq, Bytes.KnowableBy]
-      --     grind
-      --   done
-      -- step with ⟨ ⟩ by grind
-      -- grind
+      simp[Communication.AuthenticatedConfidential.receiveAuthenticatedConfidential.post] at post
+      obtain ⟨ inv, conf, auth ⟩ := post
+      mark_non_monotone inv
+      mark_non_monotone conf
+      mark_non_monotone auth
+      step_intro
+      -- ProtocolEvent.logEvent
+      hoist; step_intro
+      step with ⟨ ⟩ by
+        apply receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
+        . assumption
+        . assumption
+        . assumption
+        . assumption
+      -- PersistentLocalState.storeLocalState
+      hoist; step_intro
+      have : single_message_receive_state.Invariant.Invariant receiver state tr := by
+        simp[PersistentLocalState.LocalStateInv.Invariant]
+        let ⟨ i, recv_event_inv ⟩ := Trace.eventInv_of_eventLogged ev tr h (by assumption)
+        simp[ProtocolEvent.EventInv.Invariant] at recv_event_inv
+        rcases recv_event_inv with pub | inv
+        . left
+          grind
+        . right
+          simp[single_message_receive_state.IsWellFormed_eq, Bytes.KnowableBy]
+          grind
+        done
+      step with ⟨ ⟩ by grind
+      grind
 
 
 end Proofs
