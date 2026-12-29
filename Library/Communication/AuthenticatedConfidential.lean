@@ -1148,6 +1148,7 @@ theorem sendAuthenticatedConfidential.proof
     grind
   grind
 
+@[expose]
 public
 def receiveAuthenticatedConfidential.post
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
