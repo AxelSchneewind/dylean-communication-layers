@@ -535,27 +535,3 @@ theorem authenticationConfidentialMessageSentAt_from_ProofTrace
 
 
 end Proof
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-public
-class CommunicationInvariants [Bytes.Def] [ExecTrace.Def] [ProofTrace.Def] where
-  authenticatedConfidential : ProofTrace → Participant → Participant → Bytes → Prop
-
-  authenticatedConfidential_mono : ∀ tr1 tr2 sender receiver payload,
-    tr1 ≤ tr2 → authenticatedConfidential tr1 sender receiver payload →
-    authenticatedConfidential tr2 sender receiver payload
-
-grind_pattern [grind_mono] CommunicationInvariants.authenticatedConfidential_mono =>
-tr1 ≤ tr2, CommunicationInvariants.authenticatedConfidential tr1 sender receiver payload
