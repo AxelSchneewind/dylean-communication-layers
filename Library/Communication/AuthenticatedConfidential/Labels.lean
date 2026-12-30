@@ -20,20 +20,19 @@ variable [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ExecTrace has% Compromi
 -- If this label is corrupt, all messages sent to this participant
 -- can be read.
 def ConfidentialCommunicationLabel
-  (participant : Participant) (msg_handle : Nat) : Label := {
-  IsCorrupt tr := messageConfidentialityCompromised tr participant msg_handle
-  isCorrupt_mono tr1 tr2 := messageConfidentialityCompromised.mono tr1 tr2 participant msg_handle
+  (participant : Participant) (confidentiality_nonce : Nat) : Label := {
+  IsCorrupt tr := messageConfidentialityCompromised tr participant confidentiality_nonce
+  isCorrupt_mono tr1 tr2 := messageConfidentialityCompromised.mono tr1 tr2 participant confidentiality_nonce
 }
 
 def ConfidentialPreparedCommunicationLabel
   (participant : Participant) : Label := {
-  IsCorrupt tr := ∃ msg_handle, (∃ sender bytes, authenticatedConfidentialMessageSentAt tr sender participant bytes msg_handle) ∧ messageConfidentialityCompromised tr participant msg_handle
+  IsCorrupt tr := ∃ confidentiality_nonce, messageConfidentialityCompromised tr participant confidentiality_nonce
   isCorrupt_mono tr1 tr2 := by
     intro h_le h_pre
-    have ⟨handle, ⟨ sender, bytes, sent⟩, h_pre ⟩ := h_pre
-    refine ⟨handle, ⟨ sender, bytes, ?_ ⟩ , ?_⟩
-    . grind
-    . grind[messageConfidentialityCompromised.mono]
+    have ⟨nonce, h_pre ⟩ := h_pre
+    refine ⟨nonce, ?_⟩
+    grind[messageConfidentialityCompromised.mono]
 }
 
 theorem ConfidentialPreparedCommunicationLabel_canflow_ConfidentialCommunicationLabel
@@ -43,12 +42,8 @@ theorem ConfidentialPreparedCommunicationLabel_canflow_ConfidentialCommunication
     simp[Label.CanFlow, ConfidentialPreparedCommunicationLabel, ConfidentialCommunicationLabel]
     intro trLater h_le comp
     refine ⟨msg_handle, ?_ ⟩
-    simp[messageConfidentialityCompromised, authenticatedConfidentialMessageSentAt]
-    let ⟨entry, ⟨ entry_at, receiver_eq, comp ⟩ ⟩ := comp
-    constructor
-    . refine ⟨entry.sender, entry.payload, ?_⟩
-      rw[← receiver_eq]
-      assumption
-    . grind[messageConfidentialityCompromised]
+    simp[messageConfidentialityCompromised]
+    obtain ⟨entry, ⟨ entry_at, receiver_eq, comp ⟩ ⟩ := comp
+    exists entry
 
 end labels

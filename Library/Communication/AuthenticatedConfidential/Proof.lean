@@ -509,8 +509,10 @@ theorem sendAuthenticatedConfidentialAttacker.proof
   rename_i p; clear p
   -- guard
   step
+  -- getTimestamp
+  step
   -- appendEntry
-  let entry : TracePart.Exec := ({sender, receiver, payload:=msg}:TracePart.Exec)
+  let entry : TracePart.Exec := ({sender, receiver, payload:=msg, confidentiality_nonce}:TracePart.Exec)
   step with ⟨ fun _ => entry ⟩ by
     simp_all [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant]
     grind
@@ -549,17 +551,37 @@ theorem sendAuthenticatedConfidential.proof
   apply HoareTriple.mk
   unfold sendAuthenticatedConfidential
   dsimp only
-  -- appendEntry
-  let entry : TracePart.Exec := ({sender, receiver, payload:=msg}:TracePart.Exec)
 
   -- cannot mark pre non_monotone otherwise
   unfold Triple
   intro tr pre inv
   mark_non_monotone pre
 
+  -- facts from precondition
+  have bytes_inv : msg.WellFormed tr := by grind
+  have canflow : (msg.label tr).CanFlow (ConfidentialCommunicationLabel receiver tr.length) tr.erase := by grind
+  have hl_inv : CommunicationInvariants.authenticatedConfidential tr sender receiver msg := by grind
+  mark_non_monotone bytes_inv
+  mark_non_monotone canflow
+
+  -- getTimestamp
+  step by grind
+  have cn : confidentiality_nonce = tr.length := by sorry
+  mark_non_monotone cn
+
+  -- appendEntry
+  let entry : TracePart.Exec := {sender, receiver, payload:=msg, confidentiality_nonce}
   step with ⟨ fun _ => entry ⟩ by
     simp_all [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant]
-    grind
+    constructor
+    . grind
+    right
+    simp[Bytes.KnowableBy]
+    constructor
+    . constructor
+      . grind[Bytes.WellFormed.mono]
+      . grind
+    . grind
   unfold authenticatedConfidentialMessageSentAt
   have h_at?_x : tr.at? x = some entry := by assumption
   -- TODO: make this a reusable theorem? (also needed for receiveAuthenticatedConfidential)
