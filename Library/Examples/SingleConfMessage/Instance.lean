@@ -8,7 +8,7 @@ namespace DY.Example.SingleConfMessage
 -- Future work: the following section could avoid a lot of repetition
 public section
 
-#combine +toplevel into Bytes.Def, BytesLength, attackerKnowledge from
+#combine +toplevel into Bytes, Bytes.length, Bytes.AttackerKnows from
   Random,
   Literal,
   Concat,
@@ -16,8 +16,8 @@ public section
 instance: HasExecBytes where
 
 #combine +toplevel into
-  ExecEntryT,
-  baseAttackerKnowledge,
+  ExecTrace,
+  Trace.BaseAttackerKnows,
 from
   Network,
   Communication.Confidential,
@@ -79,7 +79,7 @@ attribute [reducible, scoped instance] HasRepr.trace
 instance : HasRepr where
 
 #combine +toplevel into
-  ProofEntryT,
+  ProofTrace,
 from
   Network,
   Communication.Confidential,
@@ -93,7 +93,7 @@ from
 
 instance: HasProofTrace where
 
-#combine +toplevel into Bytes.Invariants.Def, Bytes.Invariants.Lawful from
+#combine +toplevel into Bytes.Invariants, Bytes.Invariants.Lawful from
   Random,
   Literal,
   Concat,
@@ -101,7 +101,7 @@ instance: HasProofTrace where
 instance: HasBytesInvariants where
 
 #combine +toplevel into
-  Trace.Invariant.Part,
+  Trace.Invariant,
   Trace.publishable_of_baseAttackerKnows,
 from
   Network,
@@ -114,7 +114,7 @@ from
   PersistentLocalState.CompromisableState single_message_send_state,
   PersistentLocalState.CompromisableState single_message_receive_state
 
-#combine +toplevel into SubAttackerKnowledgeTheorem from
+#combine +toplevel into Bytes.publishable_of_attackerKnows from
   Random,
   Literal,
   Concat,
