@@ -13,6 +13,7 @@ import all Library.Examples.SingleAuthConfMessage.Proof
 public import Library.Examples.SingleAuthConfMessage.Instance
 
 import all Library.Communication.AuthenticatedConfidential
+import all Library.Communication.AuthenticatedConfidential.Proof
 
 namespace DY.Example.SingleAuthConfMessage
 
@@ -30,18 +31,19 @@ theorem message_authentication_and_confidentiality
         tr.EventLoggedAt ({sender, receiver, msg} : single_message_send_event) send_time →
         msg.payload.AttackerKnows tr →
         (
-          Communication.AuthenticatedConfidential.participantConfidentialityCompromised tr receiver
+          --
+          Communication.AuthenticatedConfidential.messageConfidentialityCompromised tr receiver send_time
           ∨ ∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr
           ∨ ∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr
         )
     ) := by
       -- requires Trace.invariant_of_reachable.Part for Communication
-      apply Trace.apply_Reachable_implies_Invariant
+      apply Trace.forall_reachable_of_forall_invariant
       intro tr h_trinv
       constructor
       . -- authentication
         intro h_recv_event
-        have event_invariant := Trace.EventLoggedAt_imp_EventInv _ receive_time _ h_trinv h_recv_event
+        have event_invariant := Trace.eventInv_of_eventLoggedAt _ receive_time _ h_trinv h_recv_event
         simp [ProtocolEvent.EventInv.Invariant] at event_invariant
         obtain ⟨ e1, log | comp ⟩ := event_invariant
         . left
@@ -52,16 +54,19 @@ theorem message_authentication_and_confidentiality
           . assumption
       . -- confidentiality
         intro h_send_event h_attackerknows
-        have send_event_inv := Trace.EventLoggedAt_imp_EventInv _ send_time _ h_trinv h_send_event
+        have send_event_inv := Trace.eventInv_of_eventLoggedAt _ send_time _ h_trinv h_send_event
         simp [ProtocolEvent.EventInv.Invariant] at send_event_inv
         simp_all[single_message_label]
         obtain ⟨ bytes_inv, send_event_inv ⟩ := send_event_inv
         have : (msg.payload.label (tr.prefix send_time)).IsCorrupt tr.erase := by grind
         rw[send_event_inv] at this
-        simp[Label.joinIsCorrupt] at this
-        simp[Communication.AuthenticatedConfidential.ConfidentialCommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this
+        simp[Label.isCorrupt_join] at this
+        simp[Communication.AuthenticatedConfidential.ConfidentialPreparedCommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this
         obtain conf | send | recv := this
-        . grind
+        . obtain ⟨handle, ⟨ sender, bytes, sent⟩, conf ⟩  := conf
+          -- PROBLEM: need to prove that message was only sent once, and that this one entry was compromised
+          -- grind
+          sorry
         . grind
         . grind
       done
