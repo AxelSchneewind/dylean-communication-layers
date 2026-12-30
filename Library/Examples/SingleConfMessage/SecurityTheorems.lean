@@ -63,3 +63,5 @@ theorem message_confidentiality'
       rw[Decidable.not_imp_not]
       have := message_confidentiality sender receiver msg send_time tr h_reach h_event
       grind
+
+#print axioms message_confidentiality

@@ -27,3 +27,5 @@ theorem sender_authentication
       have event_invariant := Trace.eventInv_of_eventLoggedAt _ time _ h_trinv h_recv_event
       simp [ProtocolEvent.EventInv.Invariant, Trace.EventLogged] at event_invariant
       grind
+
+#print axioms sender_authentication

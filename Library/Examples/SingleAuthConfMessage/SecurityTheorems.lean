@@ -15,6 +15,8 @@ public import Library.Examples.SingleAuthConfMessage.Instance
 import all Library.Communication.AuthenticatedConfidential
 import all Library.Communication.AuthenticatedConfidential.Proof
 
+open DY.Communication.AuthenticatedConfidential
+
 namespace DY.Example.SingleAuthConfMessage
 
 public
@@ -49,7 +51,7 @@ theorem message_authentication_and_confidentiality
         . left
           assumption
         . right
-          apply Communication.AuthenticatedConfidential.participantAuthenticationCompromised.mono (tr.erase.prefix receive_time)
+          apply participantAuthenticationCompromised.mono (tr.erase.prefix receive_time)
           . grind
           . assumption
       . -- confidentiality
@@ -61,7 +63,7 @@ theorem message_authentication_and_confidentiality
         have : (msg.payload.label (tr.prefix send_time)).IsCorrupt tr.erase := by grind
         rw[send_event_inv] at this
         simp[Label.isCorrupt_join] at this
-        simp[Communication.AuthenticatedConfidential.ConfidentialPreparedCommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this
+        simp[ConfidentialPreparedCommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this
         obtain conf | send | recv := this
         . obtain ⟨handle, ⟨ sender, bytes, sent⟩, conf ⟩  := conf
           -- PROBLEM: need to prove that message was only sent once, and that this one entry was compromised
@@ -70,3 +72,5 @@ theorem message_authentication_and_confidentiality
         . grind
         . grind
       done
+
+#print axioms message_authentication_and_confidentiality
