@@ -16,6 +16,8 @@ public import DyleanExtensions.Manipulation
 import all DY.Trace.Manipulation
 
 public import Library.Communication.AuthenticatedConfidential.Core
+public import Library.Communication.AuthenticatedConfidential.Labels
+public import Library.Communication.AuthenticatedConfidential.Invariants
 public import Library.Communication.AuthenticatedConfidential.Api
 public import Library.Communication.AuthenticatedConfidential.Proof
 public import Library.Communication.AuthenticatedConfidential.Reachability

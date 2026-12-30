@@ -1,22 +1,11 @@
 module
 
-public import DY.Trace
-public import DY.Bytes
-public import DY.Label.Basic
-public import DY.Actions.PersistentLocalState
-import DY.Meta.Step
-
-import all DY.Trace.Invariant
-
-public import DyleanExtensions
-public import DyleanExtensions.Trace.Reachability
-public import DyleanExtensions.Trace.Invariant
-public import DyleanExtensions.Manipulation
-
-import all DY.Trace.Manipulation
-
 public import Library.Communication.AuthenticatedConfidential.Core
 import all Library.Communication.AuthenticatedConfidential.Core
+public import Library.Communication.AuthenticatedConfidential.Labels
+import all Library.Communication.AuthenticatedConfidential.Labels
+public import Library.Communication.AuthenticatedConfidential.Invariants
+import all Library.Communication.AuthenticatedConfidential.Invariants
 public import Library.Communication.AuthenticatedConfidential.Api
 import all Library.Communication.AuthenticatedConfidential.Api
 
@@ -27,12 +16,11 @@ variable [Bytes.Def]
 
 
 
-section Proof
+public section Proof
 
 
 -- if attacker learns bytes from entry,
 -- then the bytes must be publishable
-public
 instance baseAttackerKnowledgeTheorem
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -67,7 +55,6 @@ where
         grind[Label.CanFlow]
       done
 
-public
 instance Compromise.baseAttackerKnowledgeTheorem
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
   [CommunicationInvariants]
@@ -123,13 +110,14 @@ theorem compromiseParticipantAuthentication.proof
 def publishCompromisedMessages.loopInv
   [ExecTrace.Def] [ProofTrace.Def]
   [ExecTrace has% Compromise]
-  (comp_handle: Nat)
+  (_comp_handle: Nat)
   (numbers: List Nat)
   : numbers.Cursor × PUnit → ProofTrace → Prop
 :=
-  fun (_, elements) tr =>
+  fun (_, _elements) _tr =>
       True
 
+omit [Bytes.Def] in
 theorem publishCompromisedMessages.loopInv_le
   [ExecTrace.Def] [ProofTrace.Def]
   [ExecTrace has% Compromise]
@@ -195,7 +183,6 @@ theorem erase_entry_at_implies_entry_at
 
 
 @[instance]
-public
 theorem tryPublishMessage_ParticipantCompromised.proof
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -262,7 +249,6 @@ theorem tryPublishMessage_ParticipantCompromised.proof
 
 
 @[instance]
-public
 theorem tryPublishMessage_SingleMessageCompromised.proof
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -335,7 +321,6 @@ theorem tryPublishMessage_SingleMessageCompromised.proof
 
 
 @[instance]
-public
 theorem tryPublishCompromisedMessage.proof
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -406,7 +391,6 @@ theorem tryPublishCompromisedMessage.proof
 
 
 @[instance]
-public
 theorem publishCompromisedMessages.proof
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -499,7 +483,6 @@ theorem compromiseParticipantConfidentiality.proof
 
 
 @[instance]
-public
 theorem sendAuthenticatedConfidentialAttacker.proof
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -543,7 +526,6 @@ theorem sendAuthenticatedConfidentialAttacker.proof
 
 
 @[instance]
-public
 theorem sendAuthenticatedConfidential.proof
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -587,14 +569,15 @@ theorem sendAuthenticatedConfidential.proof
     grind
   grind
 
-@[expose]
-public
-def receiveAuthenticatedConfidential.post
+variable
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
   [CommunicationInvariants]
   [ExecTrace.Has TracePart.Exec]
   [ExecTrace has% Compromise]
+
+@[expose]
+def receiveAuthenticatedConfidential.post
   (sender receiver : Participant)
   (handle: Nat)
   (msg : Bytes) (tr:ProofTrace)
@@ -605,14 +588,7 @@ def receiveAuthenticatedConfidential.post
         → CommunicationInvariants.authenticatedConfidential tr sender receiver msg
       )
 
-variable
-  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
-  [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
-  [CommunicationInvariants]
-  [ExecTrace.Has TracePart.Exec]
-  [ExecTrace has% Compromise]
-
-public
+omit [Trace.Invariant.Def] in
 theorem receiveAuthenticatedConfidential.post.mono
   (sender receiver : Participant) (handle: Nat) (msg : Bytes) (tr1 tr2 : ProofTrace) :
   tr1 ≤ tr2 →
@@ -626,21 +602,13 @@ theorem receiveAuthenticatedConfidential.post.mono
 grind_pattern[grind_mono] receiveAuthenticatedConfidential.post.mono =>
 tr1 ≤ tr2, receiveAuthenticatedConfidential.post sender receiver handle msg tr1
 
-variable
-  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
-  [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
-  [CommunicationInvariants]
-  [ExecTrace.Has TracePart.Exec]
-  [ExecTrace has% Compromise]
+
+@[instance]
+theorem receiveAuthenticatedConfidential.proof
   [ProofTrace.Has TracePart.Proof]
   [ProofTrace.Has Compromise.TracePart.Proof]
   [Trace.Invariant.Has TracePart.Proof]
   [Trace.Invariant.Has Compromise.TracePart.Proof]
-
-
-@[instance]
-public
-theorem receiveAuthenticatedConfidential.proof
   (sender receiver : Participant)
   (handle: Nat)
   : HoareTriple
@@ -679,8 +647,11 @@ theorem receiveAuthenticatedConfidential.proof
 
 
 @[instance]
-public
 theorem receiveAuthenticatedConfidentialAttacker.proof
+  [ProofTrace.Has TracePart.Proof]
+  [ProofTrace.Has Compromise.TracePart.Proof]
+  [Trace.Invariant.Has TracePart.Proof]
+  [Trace.Invariant.Has Compromise.TracePart.Proof]
   (sender receiver : Participant)
   (handle comp_handle: Nat)
   : HoareTriple

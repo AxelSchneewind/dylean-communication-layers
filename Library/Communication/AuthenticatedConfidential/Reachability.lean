@@ -1,20 +1,5 @@
 module
 
-public import DY.Trace
-public import DY.Bytes
-public import DY.Label.Basic
-public import DY.Actions.PersistentLocalState
-import DY.Meta.Step
-
-import all DY.Trace.Invariant
-
-public import DyleanExtensions
-public import DyleanExtensions.Trace.Reachability
-public import DyleanExtensions.Trace.Invariant
-public import DyleanExtensions.Manipulation
-
-import all DY.Trace.Manipulation
-
 public import Library.Communication.AuthenticatedConfidential.Core
 import all Library.Communication.AuthenticatedConfidential.Core
 public import Library.Communication.AuthenticatedConfidential.Api
@@ -32,7 +17,6 @@ section Reachability
 
 @[expose]
 public section
-
 variable
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
@@ -65,16 +49,11 @@ def compromiseParticipantConfidentiality.transitionSystem: TransitionSystem := .
 end
 
 
-section
-
-variable
-  [ExecTrace.Def]
-  [ExecTrace has% Compromise]
-
+public section
+variable [ExecTrace.Def] [ExecTrace has% Compromise]
 omit [Bytes.Def]
 
 -- compromisedProtocolRun_preservesReachability needs postcondition of compromiseParticipantAuthentication
-public
 theorem compromiseParticipantAuthentication.preservesReachability
   (config : TransitionSystem)
   [TransitionSystem.Has transitionSystem config]
@@ -91,7 +70,6 @@ theorem compromiseParticipantAuthentication.preservesReachability
     grind[Trace.at?_append_length]
 
 -- could also prove postcondition if necessary
-public
 theorem compromiseParticipantConfidentiality.preservesReachability
   [Bytes.Def]
   [ExecTrace.Has TracePart.Exec]
@@ -120,7 +98,6 @@ theorem compromiseParticipantConfidentiality.preservesReachability
       -- simp[Trace.append, Trace.at?, Trace.at, Trace.length, TraceEntryHas.proj_eq_some_iff_eq_inj]
       -- grind
 
-public
 theorem sendAuthenticatedConfidentialAttacker.preservesReachability
   [Bytes.Def]
   [ExecTrace.Has TracePart.Exec]
@@ -141,7 +118,6 @@ theorem sendAuthenticatedConfidentialAttacker.preservesReachability
   . simp only [sendAuthenticatedConfidentialAttacker, authenticatedConfidentialMessageSentAt, appendEntry, Traceful.run_bind, Traceful.run_mk]
     grind[Trace.at?_append_length]
 
-public
 theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
   [Bytes.Def]
   [ExecTrace.Has TracePart.Exec]
@@ -226,7 +202,6 @@ variable
 
 -- analogous to LongTermKeys
 @[expose]
-public
 def transitionSystem.internal (i:Fin 4) : TransitionSystem := match i with
   | 0 => compromiseParticipantAuthentication.transitionSystem
   | 1 => compromiseParticipantConfidentiality.transitionSystem
@@ -235,16 +210,15 @@ def transitionSystem.internal (i:Fin 4) : TransitionSystem := match i with
 
 
 @[expose]
-public
 def transitionSystem : TransitionSystem :=
   .combine transitionSystem.internal
 
 
 -- required in order to use the individual configs directly
-public instance: TransitionSystem.HasStep compromiseParticipantAuthentication.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 0) (.combine (transitionSystem.internal))
-public instance: TransitionSystem.HasStep compromiseParticipantConfidentiality.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 1) (.combine (transitionSystem.internal))
-public instance: TransitionSystem.HasStep receiveAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 2) (.combine (transitionSystem.internal))
-public instance: TransitionSystem.HasStep sendAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 3) (.combine (transitionSystem.internal))
+instance: TransitionSystem.HasStep compromiseParticipantAuthentication.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 0) (.combine (transitionSystem.internal))
+instance: TransitionSystem.HasStep compromiseParticipantConfidentiality.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 1) (.combine (transitionSystem.internal))
+instance: TransitionSystem.HasStep receiveAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 2) (.combine (transitionSystem.internal))
+instance: TransitionSystem.HasStep sendAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 3) (.combine (transitionSystem.internal))
 
 
 variable
@@ -264,7 +238,7 @@ variable
   [Trace.publishable_of_baseAttackerKnows.Proof]
   [Bytes.publishable_of_attackerKnows.Proof]
 
-public instance: Trace.invariant_of_reachable.Part compromiseParticipantAuthentication.transitionSystem where
+instance: Trace.invariant_of_reachable.Part compromiseParticipantAuthentication.transitionSystem where
   pf input := by
     let participant := input
     apply HoareTriple.mk
@@ -278,7 +252,7 @@ public instance: Trace.invariant_of_reachable.Part compromiseParticipantAuthenti
     refine ⟨ trp, ?_ ⟩
     grind
 
-public instance: Trace.invariant_of_reachable.Part compromiseParticipantConfidentiality.transitionSystem where
+instance: Trace.invariant_of_reachable.Part compromiseParticipantConfidentiality.transitionSystem where
   pf input := by
     let participant := input
     apply HoareTriple.mk
@@ -292,7 +266,7 @@ public instance: Trace.invariant_of_reachable.Part compromiseParticipantConfiden
     refine ⟨ trp, ?_ ⟩
     grind
 
-public instance: Trace.invariant_of_reachable.Part receiveAuthenticatedConfidentialAttacker.transitionSystem where
+instance: Trace.invariant_of_reachable.Part receiveAuthenticatedConfidentialAttacker.transitionSystem where
   pf input := by
     have ⟨ sender, receiver, handle, comp_handle ⟩ := input
     apply HoareTriple.mk
@@ -305,7 +279,7 @@ public instance: Trace.invariant_of_reachable.Part receiveAuthenticatedConfident
     simp[wp] at pf
     grind
 
-public instance: Trace.invariant_of_reachable.Part sendAuthenticatedConfidentialAttacker.transitionSystem where
+instance: Trace.invariant_of_reachable.Part sendAuthenticatedConfidentialAttacker.transitionSystem where
   pf input := by
     have ⟨ sender, receiver, payload, comp_handle ⟩ := input
     apply HoareTriple.mk
@@ -319,13 +293,13 @@ public instance: Trace.invariant_of_reachable.Part sendAuthenticatedConfidential
     intro tr attknows inv
     grind[Bytes.publishable_of_attackerKnows]
 
-public instance: ∀ i, Trace.invariant_of_reachable.Part (transitionSystem.internal i)
+instance: ∀ i, Trace.invariant_of_reachable.Part (transitionSystem.internal i)
   | 0 => inferInstanceAs <| Trace.invariant_of_reachable.Part compromiseParticipantAuthentication.transitionSystem
   | 1 => inferInstanceAs <| Trace.invariant_of_reachable.Part compromiseParticipantConfidentiality.transitionSystem
   | 2 => inferInstanceAs <| Trace.invariant_of_reachable.Part receiveAuthenticatedConfidentialAttacker.transitionSystem
   | 3 => inferInstanceAs <| Trace.invariant_of_reachable.Part sendAuthenticatedConfidentialAttacker.transitionSystem
 
-public instance: Trace.invariant_of_reachable.Part (transitionSystem) := inferInstanceAs (Trace.invariant_of_reachable.Part (.combine transitionSystem.internal))
+instance: Trace.invariant_of_reachable.Part (transitionSystem) := inferInstanceAs (Trace.invariant_of_reachable.Part (.combine transitionSystem.internal))
 
 end
 

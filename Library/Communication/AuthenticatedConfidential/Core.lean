@@ -423,15 +423,6 @@ instance: ProofTrace.Part TracePart.Exec TracePart.Proof := ProofTrace.Part.defa
 public
 instance: ExecEntryAssociatedWithProofEntry TracePart.Exec TracePart.Proof where
 
-public
-instance
-  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec]
-  [ProofTrace.Def]
-  : Trace.Invariant.Part TracePart.Proof
-where
-  Invariant tr entry := True -- participantConfidentialityCompromised tr.erase entry.participant
-
-
 end Compromise
 
 
@@ -463,7 +454,7 @@ namespace Compromise
 omit [Bytes.Def]
 
 @[grind .]
-theorem confidentialityCompromisedAtFromProofTrace
+theorem confidentialityCompromisedAt_from_ProofTrace
   [ExecTrace.Def] [ExecTrace has% Compromise]
   [ProofTrace.Def]
   [ProofTrace.Has Compromise.TracePart.Exec]
@@ -477,7 +468,7 @@ theorem confidentialityCompromisedAtFromProofTrace
     done
 
 @[grind .]
-theorem messageConfidentialityCompromisedAtFromProofTrace
+theorem messageConfidentialityCompromisedAt_from_ProofTrace
   [Bytes.Def]
   [ExecTrace.Def] [ExecTrace has% Compromise]
   [ExecTrace has% AuthenticatedConfidential]
@@ -513,7 +504,7 @@ theorem messageConfidentialityCompromisedAtFromProofTrace
         done
 
 @[grind .]
-theorem authenticationCompromisedAtFromProofTrace
+theorem authenticationCompromisedAt_from_ProofTrace
   [ExecTrace.Def] [ExecTrace has% Compromise]
   [ProofTrace.Def]
   [ProofTrace.Has Compromise.TracePart.Proof]
@@ -529,7 +520,7 @@ theorem authenticationCompromisedAtFromProofTrace
 end Compromise
 
 @[grind .]
-theorem authenticationConfidentialMessageSentAtFromProofTrace
+theorem authenticationConfidentialMessageSentAt_from_ProofTrace
   [ExecTrace.Def]
   [ExecTrace.Has TracePart.Exec]
   [ProofTrace.Def]
@@ -544,106 +535,3 @@ theorem authenticationConfidentialMessageSentAtFromProofTrace
 
 
 end Proof
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-public
-class CommunicationInvariants [Bytes.Def] [ExecTrace.Def] [ProofTrace.Def] where
-  authenticatedConfidential : ProofTrace → Participant → Participant → Bytes → Prop
-
-  authenticatedConfidential_mono : ∀ tr1 tr2 sender receiver payload,
-    tr1 ≤ tr2 → authenticatedConfidential tr1 sender receiver payload →
-    authenticatedConfidential tr2 sender receiver payload
-
-grind_pattern [grind_mono] CommunicationInvariants.authenticatedConfidential_mono =>
-tr1 ≤ tr2, CommunicationInvariants.authenticatedConfidential tr1 sender receiver payload
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
--- Label to represent compromising a participants communication.
--- If this label is corrupt, all messages sent to this participant
--- can be read.
-public
-def ConfidentialCommunicationLabel
-  [ExecTrace.Def]
-  [ExecTrace.Has TracePart.Exec]
-  [ExecTrace has% Compromise]
-  (participant : Participant) (msg_handle : Nat) : Label := {
-  IsCorrupt tr := messageConfidentialityCompromised tr participant msg_handle
-  isCorrupt_mono tr1 tr2 := messageConfidentialityCompromised.mono tr1 tr2 participant msg_handle
-}
-
--- for bytes that have not yet been sent and the handle is thus unknown
-public
-def ConfidentialPreparedCommunicationLabel
-  [ExecTrace.Def]
-  [ExecTrace.Has TracePart.Exec]
-  [ExecTrace has% Compromise]
-  (participant : Participant) : Label := {
-  IsCorrupt tr := ∃ msg_handle, (∃ sender bytes, authenticatedConfidentialMessageSentAt tr sender participant bytes msg_handle) ∧ messageConfidentialityCompromised tr participant msg_handle
-  isCorrupt_mono tr1 tr2 := by
-    intro h_le h_pre
-    have ⟨handle, ⟨ sender, bytes, sent⟩, h_pre ⟩ := h_pre
-    refine ⟨handle, ⟨ sender, bytes, ?_ ⟩ , ?_⟩
-    . grind
-    . grind[messageConfidentialityCompromised.mono]
-}
-
-public
-theorem ConfidentialPreparedCommunicationLabel_canflow_ConfidentialCommunicationLabel
-  [ExecTrace.Def]
-  [ExecTrace.Has TracePart.Exec]
-  [ExecTrace has% Compromise]
-  (tr : ExecTrace) :
-  (ConfidentialPreparedCommunicationLabel receiver).CanFlow (ConfidentialCommunicationLabel receiver msg_handle) tr
-  := by
-    simp[Label.CanFlow, ConfidentialPreparedCommunicationLabel, ConfidentialCommunicationLabel]
-    intro trLater h_le comp
-    refine ⟨msg_handle, ?_ ⟩
-    simp[messageConfidentialityCompromised, authenticatedConfidentialMessageSentAt]
-    let ⟨entry, ⟨ entry_at, receiver_eq, comp ⟩ ⟩ := comp
-    constructor
-    . refine ⟨entry.sender, entry.payload, ?_⟩
-      rw[← receiver_eq]
-      assumption
-    . grind[messageConfidentialityCompromised]
-
-
--- entry invariant
-public
-instance
-  [ExecTrace.Def] [ExecTrace has% Compromise]
-  [ExecTrace.Has TracePart.Exec]
-  [ProofTrace.Def] [Bytes.Invariants.Def]
-  [CommunicationInvariants]
-  : Trace.Invariant.Part TracePart.Proof
-where
-  Invariant tr entry :=
-      entry.payload.Publishable tr
-    ∨ (entry.payload.KnowableBy (ConfidentialCommunicationLabel entry.receiver tr.length) tr
-      ∧ (CommunicationInvariants.authenticatedConfidential tr entry.sender entry.receiver entry.payload))

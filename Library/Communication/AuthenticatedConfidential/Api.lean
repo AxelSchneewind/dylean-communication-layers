@@ -21,15 +21,13 @@ namespace DY.Communication.AuthenticatedConfidential
 
 variable [Bytes.Def]
 
-section compromise
+public section compromise
 variable [ExecTrace.Def] [ExecTrace has% Compromise]
 
-public
 def compromiseParticipantAuthentication
   (participant : Participant): Traceful Nat := do
   appendEntry (Compromise.Event.Authentication participant)
 
-public
 def compromiseParticipantConfidentiality
   [ExecTrace.Has TracePart.Exec]
   [ExecTrace has% Network]
@@ -41,15 +39,13 @@ def compromiseParticipantConfidentiality
 end compromise
 
 
-section send_recv
+public section send_recv
 variable [ExecTrace.Def] [ExecTrace.Has TracePart.Exec]
 
-public
 def sendAuthenticatedConfidential (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
   let entry := ({sender, receiver, payload:=msg}: TracePart.Exec)
   appendEntry entry
 
-public
 def receiveAuthenticatedConfidential (sender receiver : Participant) (handle: Nat): Traceful Bytes := do
   let entry: TracePart.Exec ← getEntryExtended handle
   guard (entry.receiver = receiver)
@@ -58,7 +54,6 @@ def receiveAuthenticatedConfidential (sender receiver : Participant) (handle: Na
 
 
 -- Attacker functions
-public
 def sendAuthenticatedConfidentialAttacker [ExecTrace has% Compromise]
   (sender receiver : Participant) (msg: Bytes) (comp_handle: Nat): Traceful Nat := do
   let comp_entry: Compromise.TracePart.Exec ← getEntryExtended comp_handle
@@ -66,7 +61,6 @@ def sendAuthenticatedConfidentialAttacker [ExecTrace has% Compromise]
   let entry := ({sender, receiver, payload:=msg}: TracePart.Exec)
   appendEntry entry
 
-public
 def receiveAuthenticatedConfidentialAttacker [ExecTrace has% Compromise]
   (sender receiver : Participant) (handle comp_handle: Nat): Traceful Bytes := do
   let comp_entry: Compromise.TracePart.Exec ← getEntryExtended comp_handle
