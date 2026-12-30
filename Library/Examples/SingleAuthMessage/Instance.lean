@@ -65,7 +65,7 @@ from
   Literal,
   Concat,
 
-instance: HasTrace.Invariant where
+instance: HasTraceInvariant where
 
 end
 

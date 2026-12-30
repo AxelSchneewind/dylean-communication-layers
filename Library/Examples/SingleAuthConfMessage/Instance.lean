@@ -22,9 +22,9 @@ instance: HasExecBytes where
   Trace.BaseAttackerKnows,
 from
   Network,
+  Random,
   Communication.AuthenticatedConfidential,
   Communication.AuthenticatedConfidential.Compromise,
-  Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
   PersistentLocalState.CompromisableState single_message_send_state,
@@ -35,9 +35,9 @@ instance: HasExecTrace where
 public
 instance : Repr Bytes where
   reprPrec entry _ :=
-    match entry.view? Random.Random with
+    match entry.view? Random.BytesPart.Functor with
     | some r => "Random(" ++ repr r.timestamp ++ ")"
-    | _ => match entry.view? Literal.SubF with
+    | _ => match entry.view? Literal.BytesPart.Functor with
           | some l => "Literal(" ++ (repr l.id) ++ ")"
           | _ => "unknown bytes type"
 
@@ -46,12 +46,13 @@ public
 instance /-[Repr Communication.TracePart.Exec]-/ : Repr ExecTrace.Entry where
   reprPrec entry _ := match entry with
     | ⟨ 0, s ⟩ => "network: " ++ (repr s.msg)
+    | ⟨ 1, r ⟩ => "random: " ++ (repr r.length) ++ "B sampled"
     -- how to used the (Repr ExecEntryT)-Instance from communication here?
-    | ⟨ 1, e ⟩ => "communication (" ++ e.sender ++ " → " ++ e.receiver ++ "): " ++ (repr e.payload)
-    | ⟨ 2, c ⟩ => match c with
+    | ⟨ 2, e ⟩ => "communication (" ++ e.sender ++ " → " ++ e.receiver ++ "): " ++ (repr e.payload)
+    | ⟨ 3, c ⟩ => match c with
         | Communication.AuthenticatedConfidential.Compromise.Event.Authentication part => part
         | Communication.AuthenticatedConfidential.Compromise.Event.Confidentiality part => part
-    | ⟨ 3, r ⟩ => "random: " ++ (repr r.length) ++ "B sampled"
+        | Communication.AuthenticatedConfidential.Compromise.Event.MessageConfidentiality part _handle => part
     | ⟨ 4, {ev} ⟩ => "send event " ++ ev.sender ++ ": " ++ (repr ev.msg.payload)
     | ⟨ 5, {ev} ⟩ => "recv event " ++ ev.receiver ++ ": " ++ (repr ev.msg.payload)
     | ⟨ 6, st ⟩ => "send_state " ++
@@ -83,9 +84,9 @@ instance : HasRepr where
   ProofTrace,
 from
   Network,
+  Random,
   Communication.AuthenticatedConfidential,
   Communication.AuthenticatedConfidential.Compromise,
-  Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
   PersistentLocalState.CompromisableState single_message_send_state,
@@ -105,9 +106,9 @@ instance: HasBytesInvariants where
   Trace.publishable_of_baseAttackerKnows,
 from
   Network,
+  Random,
   Communication.AuthenticatedConfidential,
   Communication.AuthenticatedConfidential.Compromise,
-  Random,
   ProtocolEvent single_message_send_event,
   ProtocolEvent single_message_receive_event,
   PersistentLocalState.CompromisableState single_message_send_state,
@@ -119,7 +120,7 @@ from
   Literal,
   Concat,
 
-instance: HasTrace.Invariant where
+instance: HasTraceInvariant where
 
 end
 

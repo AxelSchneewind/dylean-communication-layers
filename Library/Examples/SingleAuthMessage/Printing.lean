@@ -47,10 +47,10 @@ from
   ProtocolEvent single_message_receive_event,
   PersistentLocalState.CompromisableState single_message_state
 
-def BytesPrinter : DY.Printing.PartialBytesPrinter BytesF := Bytes.PartialFunction.combine fun
-  | 0 => Random.SubF.printing
-  | 1 => Literal.SubF.printing
-  | 2 => Concat.SubF.printing
+def BytesPrinter : DY.Printing.PartialBytesPrinter Bytes.Functor := Bytes.Function.combine fun
+  | 0 => Random.BytesPart.Functor.printing
+  | 1 => Literal.BytesPart.Functor.printing
+  | 2 => Concat.BytesPart.Functor.printing
 
 def bytesToString (b : Bytes) : String := b.rec BytesPrinter
 

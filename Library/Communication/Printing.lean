@@ -97,11 +97,11 @@ instance [Bytes.Def] : DY.Printing.PayloadPrinter Event where
   render _ st := match st with
     | Event.Confidentiality _ => "authenticated communication was compromised"
     | Event.Authentication _ => "confidential communication was compromised"
-    | Event.MessageConfidentiality _ => "confidential message was compromised"
+    | Event.MessageConfidentiality _ handle => "confidential message at " ++ (toString handle) ++  " was compromised"
   principal st := match st with
     | Event.Confidentiality p => p
     | Event.Authentication p => p
-    | Event.MessageConfidentiality _ => ""
+    | Event.MessageConfidentiality p _ => p
 
 
 public

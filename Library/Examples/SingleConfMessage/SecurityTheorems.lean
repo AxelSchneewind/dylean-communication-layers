@@ -32,15 +32,15 @@ theorem message_confidentiality
       ∨ ∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr
     ) := by
       -- requires Trace.invariant_of_reachable.Part for Communication
-      apply Trace.apply_Reachable_implies_Invariant
+      apply Trace.forall_reachable_of_forall_invariant
       intro tr h_trinv h_send_event h_known
-      have send_event_inv := Trace.EventLoggedAt_imp_EventInv _ send_time _ h_trinv h_send_event
+      have send_event_inv := Trace.eventInv_of_eventLoggedAt _ send_time _ h_trinv h_send_event
       simp [ProtocolEvent.EventInv.Invariant] at send_event_inv
       simp_all[single_message_label]--, single_message_state_label, Communication.Confidential.CommunicationLabel]
       obtain ⟨ bytes_inv, send_event_inv ⟩ := send_event_inv
       have : (msg.payload.label (tr.prefix send_time)).IsCorrupt tr.erase := by grind
       rw[send_event_inv] at this
-      simp[Label.joinIsCorrupt] at this
+      simp[Label.isCorrupt_join] at this
       grind[Communication.Confidential.CommunicationLabel, single_message_send_state_label, single_message_receive_state_label]
 
 

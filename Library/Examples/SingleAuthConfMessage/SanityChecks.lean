@@ -81,10 +81,10 @@ theorem honestProtocolRun_properties:
   := by
     intro tr
     refine ⟨ ?_, ?_ ⟩
-    . apply Traceful.PreservesReachability_to_Reachable honestProtocolRun_preservesReachability
+    . apply Traceful.reachable_of_preservesReachability honestProtocolRun_preservesReachability
       grind
-    simp only[DY.Trace.EventLoggedAt_eq_getEventAt]
-    let witness := match (Trace.getEventAt single_message_send_event 1 tr) with
+    simp only[Trace.eventLoggedAt_iff_eventAt?_eq_some]
+    let witness := match (Trace.eventAt? single_message_send_event 1 tr) with
        | some event => event.msg
        | none => single_message.mk Comparse.BytesLike.empty
     refine ⟨ 1, 4, witness, ?_, ?_ ⟩
@@ -176,7 +176,7 @@ theorem compromisedConfidentialityProtocolRun_properties:
   := by
     intro tr
     refine ⟨ ?_, ?_ ⟩
-    . apply Traceful.PreservesReachability_to_Reachable compromisedConfidentialityProtocolRun_preservesReachability
+    . apply Traceful.reachable_of_preservesReachability compromisedConfidentialityProtocolRun_preservesReachability
       grind
     refine ⟨ 3, ?_, ?_ ⟩
     . simp[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
@@ -251,7 +251,7 @@ theorem compromised_from_attackerProtocolRun_preservesReachability
   apply Traceful.PreservesReachabilityFrom.bind
   . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.sendAuthenticatedConfidentialAttacker.transitionSystem _ (alice,bob,msg,c)
   . assumption
-  . have := Literal.attacker_knows_literalToBytes "evil message".toByteArray tr
+  . have := Literal.attackerKnows_literalToBytes "evil message".toByteArray tr
     exact this
   intro j tr post tr_inv le
 
@@ -277,7 +277,7 @@ theorem compromised_from_attackerProtocolRun_properties:
   := by
     intro tr
     refine ⟨ ?_, ?_ ⟩
-    . apply Traceful.PreservesReachability_to_Reachable compromised_from_attackerProtocolRun_preservesReachability
+    . apply Traceful.reachable_of_preservesReachability compromised_from_attackerProtocolRun_preservesReachability
       grind
     simp only[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
     constructor
@@ -287,7 +287,7 @@ theorem compromised_from_attackerProtocolRun_properties:
     . refine ⟨ 2, ?_ ⟩
       simp[Trace.EventLoggedAt]
       native_decide
-    . grind[Literal.attacker_knows_literalToBytes]
+    . grind[Literal.attackerKnows_literalToBytes]
 
 #print axioms compromised_from_attackerProtocolRun_properties
 

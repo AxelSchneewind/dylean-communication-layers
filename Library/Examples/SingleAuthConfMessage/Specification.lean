@@ -227,6 +227,7 @@ end
 
 #combine into TransitionSystem from
   Network,
+  Random,
   Communication.AuthenticatedConfidential,
   prepare_message,
   send_message,

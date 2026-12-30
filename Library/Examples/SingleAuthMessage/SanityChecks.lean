@@ -72,10 +72,10 @@ theorem honestProtocolRun_properties
   := by
     intro tr
     constructor
-    . apply Traceful.PreservesReachability_to_Reachable honestProtocolRun_preservesReachability
+    . apply Traceful.reachable_of_preservesReachability honestProtocolRun_preservesReachability
       grind
-    simp only[DY.Trace.EventLoggedAt_eq_getEventAt]
-    let witness := match (Trace.getEventAt single_message_send_event 1 tr) with
+    simp only[Trace.eventLoggedAt_iff_eventAt?_eq_some]
+    let witness := match (Trace.eventAt? single_message_send_event 1 tr) with
        | some event => event.msg
        | none => single_message.mk Comparse.BytesLike.empty
     refine ⟨ 1, 4, witness, ?_, ?_, ?_, ?_ ⟩
@@ -123,7 +123,7 @@ theorem compromisedProtocolRun_preservesReachability
   . assumption
   intro c tr post tr_inv le
 
-  have : msg.AttackerKnows tr := by apply Literal.attacker_knows_literalToBytes
+  have : msg.AttackerKnows tr := by apply Literal.attackerKnows_literalToBytes
   apply Traceful.PreservesReachabilityFrom.bind
   . apply TransitionSystem.preservesReachability_step Communication.Authenticated.sendAuthenticatedAttacker.transitionSystem _ (alice, bob, msg, c)
   . assumption
@@ -149,9 +149,9 @@ theorem compromisedProtocolRun_properties:
   ∧ tr.EventLoggedAt (single_message_receive_event.mk alice bob {payload:=msg}) tr2 := by
     intro tr
     refine ⟨ ?_, ?_ ⟩
-    . apply Traceful.PreservesReachability_to_Reachable compromisedProtocolRun_preservesReachability
+    . apply Traceful.reachable_of_preservesReachability compromisedProtocolRun_preservesReachability
       grind
-    simp only[Communication.Authenticated.participantCompromisedAt, DY.Trace.EventLoggedAt_eq_getEventAt]
+    simp only[Communication.Authenticated.participantCompromisedAt, Trace.eventLoggedAt_iff_eventAt?_eq_some]
     refine ⟨ 0, 2, ?_, ?_ ⟩
     trivial
     native_decide

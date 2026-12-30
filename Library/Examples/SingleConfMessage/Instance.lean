@@ -35,9 +35,9 @@ instance: HasExecTrace where
 public
 instance : Repr Bytes where
   reprPrec entry _ :=
-    match entry.view? Random.Random with
+    match entry.view? Random.BytesPart.Functor with
     | some r => "Random(" ++ repr r.timestamp ++ ")"
-    | _ => match entry.view? Literal.SubF with
+    | _ => match entry.view? Literal.BytesPart.Functor with
           | some l => "Literal(" ++ (repr l.id) ++ ")"
           | _ => "unknown bytes type"
 
@@ -119,7 +119,7 @@ from
   Literal,
   Concat,
 
-instance: HasTrace.Invariant where
+instance: HasTraceInvariant where
 
 end
 

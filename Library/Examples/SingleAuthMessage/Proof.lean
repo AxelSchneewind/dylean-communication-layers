@@ -33,7 +33,7 @@ attribute [reducible, scoped instance] HasProofTrace.traceProof6
 
 end ProofTraceConfig
 
-public section Bytes.Invariants.Def
+public section BytesInvariants
 
 variable [HasProofTrace]
 
@@ -44,10 +44,10 @@ def authenticatedLabel
 
 
 
-end Bytes.Invariants.Def
+end BytesInvariants
 
 -- Future work: the following section is boilerplate that could be meta-programmed
-public section Bytes.Invariants.DefConfig
+public section BytesInvariantsConfig
 
 class HasBytesInvariants extends HasProofTrace where
   [bytesInv: Bytes.Invariants.Def]
@@ -62,7 +62,7 @@ attribute [           scoped instance] HasBytesInvariants.bytesInv0
 attribute [           scoped instance] HasBytesInvariants.bytesInv1
 attribute [           scoped instance] HasBytesInvariants.bytesInv2
 
-end Bytes.Invariants.DefConfig
+end BytesInvariantsConfig
 
 public section Trace.Invariant
 
@@ -133,7 +133,7 @@ class HasTraceInvariant extends HasBytesInvariants where
   [traceInv5: Trace.Invariant has% ProtocolEvent single_message_receive_event]
   [traceInv6: Trace.Invariant has% PersistentLocalState.CompromisableState single_message_state]
   [attBaseThm: Trace.publishable_of_baseAttackerKnows.Proof]
-  [attThm: Bytes.AttackerKnows.Def]
+  [attThm: Bytes.publishable_of_attackerKnows.Proof]
 
 attribute [reducible, scoped instance] HasTraceInvariant.traceInv
 attribute [           scoped instance] HasTraceInvariant.traceInv0

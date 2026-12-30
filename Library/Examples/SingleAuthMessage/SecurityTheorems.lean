@@ -22,8 +22,8 @@ theorem sender_authentication
       (tr.prefix time).EventLogged ({sender, msg} : single_message_send_event)
       ∨ Communication.Authenticated.participantCompromised (tr.prefix time) sender
     ) := by
-      apply Trace.apply_Reachable_implies_Invariant
+      apply Trace.forall_reachable_of_forall_invariant
       intro tr h_trinv h_recv_event
-      have event_invariant := Trace.EventLoggedAt_imp_EventInv _ time _ h_trinv h_recv_event
+      have event_invariant := Trace.eventInv_of_eventLoggedAt _ time _ h_trinv h_recv_event
       simp [ProtocolEvent.EventInv.Invariant, Trace.EventLogged] at event_invariant
       grind
