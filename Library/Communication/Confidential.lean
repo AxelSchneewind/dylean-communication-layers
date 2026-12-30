@@ -103,7 +103,7 @@ theorem participantCompromisedAt_implies_participantCompromised
     grind[participantCompromised]
 
 public
-theorem participantCompromised.mono
+theorem participantCompromisedAt.mono
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
     → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
@@ -111,15 +111,15 @@ theorem participantCompromised.mono
     unfold participantCompromisedAt
     grind
 
-grind_pattern [grind_mono] participantCompromised.mono => tr1 ≤ tr2, participantCompromisedAt tr1 participant i
+grind_pattern [grind_mono] participantCompromisedAt.mono => tr1 ≤ tr2, participantCompromisedAt tr1 participant i
 
 public
-theorem participantCompromised_le
+theorem participantCompromised.mono
   (tr1 tr2 : ExecTrace) (participant : Participant) :
     tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
     := by unfold participantCompromised participantCompromisedAt; grind
 
-grind_pattern [grind_mono] participantCompromised_le => tr1 ≤ tr2, participantCompromised tr1 participant
+grind_pattern [grind_mono] participantCompromised.mono => tr1 ≤ tr2, participantCompromised tr1 participant
 
 
 
@@ -251,7 +251,7 @@ def CommunicationLabel
   -- [ExecTrace has% AttackerLearns]
   (participant : Participant) : Label := {
   IsCorrupt tr := participantCompromised tr participant
-  isCorrupt_mono tr1 tr2 := participantCompromised_le tr1 tr2 participant
+  isCorrupt_mono tr1 tr2 := participantCompromised.mono tr1 tr2 participant
 }
 
 -- entry invariant
@@ -393,7 +393,7 @@ where
       subst b
       simp at AttackerKnows
       have : (CommunicationLabel entry.receiver).IsCorrupt tr := by
-        grind[CommunicationLabel, participantCompromised_le]
+        grind[CommunicationLabel, participantCompromised.mono]
       obtain pub | invBefore := invBefore
       . grind
       . have : (entry.payload.label trBefore).CanFlow (CommunicationLabel entry.receiver) tr := by grind

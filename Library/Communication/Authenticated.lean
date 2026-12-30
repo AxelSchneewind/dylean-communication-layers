@@ -193,23 +193,23 @@ variable [ExecTrace has% Compromise]
 omit [Bytes.Def]
 
 public
-theorem participantCompromised.mono
+theorem participantCompromisedAt.mono
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
     → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
   := by unfold participantCompromisedAt; grind
 
-grind_pattern [grind_mono] participantCompromised.mono =>
+grind_pattern [grind_mono] participantCompromisedAt.mono =>
 tr1 ≤ tr2, participantCompromisedAt tr1 participant i
 
 
 public
-theorem participantCompromised_le
+theorem participantCompromised.mono
   (tr1 tr2 : ExecTrace) (participant : Participant) :
     tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
     := by unfold participantCompromised participantCompromisedAt; grind
 
-grind_pattern [grind_mono] participantCompromised_le =>
+grind_pattern [grind_mono] participantCompromised.mono =>
 tr1 ≤ tr2, participantCompromised tr1 participant
 
 

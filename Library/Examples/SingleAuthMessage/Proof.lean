@@ -75,7 +75,7 @@ instance single_message_state.Invariant : PersistentLocalState.CompromisableLoca
           tr.erase.EventLogged ({ sender:=st.sender, msg:=st.msg } : single_message_send_event)
           ∨ Communication.Authenticated.participantCompromised tr.erase st.sender
         )
-    invariant_mono := by grind[Bytes.Publishable.mono_fast, Trace.EventLogged.mono, Communication.Authenticated.participantCompromised_le]
+    invariant_mono := by grind[Bytes.Publishable.mono_fast, Trace.EventLogged.mono, Communication.Authenticated.participantCompromised.mono]
     knowableBy_of_invariant me st tr := by grind[Label.canFlow_trans]
 
 -- Event Invariants
@@ -93,7 +93,7 @@ instance : Communication.Authenticated.CommunicationInvariants where
     Trace.EventLogged ({sender, msg:={payload:=bytes}} : single_message_send_event) tr.erase
     ∨ Communication.Authenticated.participantCompromised tr.erase sender
   authenticated_mono := by
-    grind[Communication.Authenticated.participantCompromised_le, Trace.EventLogged.mono, Communication.Authenticated.authenticatedMessageSent.mono, Communication.Authenticated.participantCompromised_le]
+    grind[Communication.Authenticated.participantCompromised.mono, Trace.EventLogged.mono, Communication.Authenticated.authenticatedMessageSent.mono, Communication.Authenticated.participantCompromised.mono]
 
 
 -- monotonicity
@@ -239,7 +239,7 @@ theorem receiveAuthenticatedPost_implies_receive_event_invariant
         . have auth_sent_imp_send_event := Communication.Authenticated.authenticatedMessageSentAt_imp_CommunicationInvariants sender receiver' msg handle tr h
           let inv := auth_sent_imp_send_event (by grind)
           simp[Communication.Authenticated.CommunicationInvariants.authenticated] at inv
-          grind[Trace.EventLogged.mono, Communication.Authenticated.participantCompromised_le]
+          grind[Trace.EventLogged.mono, Communication.Authenticated.participantCompromised.mono]
         . grind
 
 @[instance]
@@ -268,7 +268,7 @@ theorem receive_message.proof
         rename_i h_r
         let recv_event_inv := Trace.eventInv_of_eventLogged ev tr h h_r
         simp[ProtocolEvent.EventInv.Invariant] at recv_event_inv
-        grind[Trace.EventLogged.mono, Communication.Authenticated.participantCompromised_le]
+        grind[Trace.EventLogged.mono, Communication.Authenticated.participantCompromised.mono]
       step with ⟨ ⟩ by grind
       grind
 

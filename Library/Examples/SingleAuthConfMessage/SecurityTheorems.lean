@@ -47,7 +47,7 @@ theorem message_authentication_and_confidentiality
         . left
           assumption
         . right
-          apply Communication.AuthenticatedConfidential.participantAuthenticationCompromised_le (tr.erase.prefix receive_time)
+          apply Communication.AuthenticatedConfidential.participantAuthenticationCompromised.mono (tr.erase.prefix receive_time)
           . grind
           . assumption
       . -- confidentiality

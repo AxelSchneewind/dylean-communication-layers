@@ -165,7 +165,7 @@ instance single_message_send_state.Invariant : PersistentLocalState.Compromisabl
     Invariant me st tr := let msg := st.msg; let receiver := st.receiver
         IsWellFormed (Bytes.KnowableBy (single_message_label me receiver msg)) st tr ∧
         (single_message_label me receiver msg) = (msg.payload.label tr)
-    invariant_mono := by grind[Bytes.Publishable.mono_fast, Trace.EventLogged.mono, Communication.Confidential.participantCompromised_le]
+    invariant_mono := by grind[Bytes.Publishable.mono_fast, Trace.EventLogged.mono, Communication.Confidential.participantCompromised.mono]
     knowableBy_of_invariant me st tr := by
       intro inv
       simp [single_message_send_state.IsWellFormed_eq]
@@ -182,7 +182,7 @@ instance single_message_receive_state.Invariant : PersistentLocalState.Compromis
     Invariant me st tr := let msg := st.msg
         (msg.payload.Publishable tr ∨
         IsWellFormed (Bytes.KnowableBy (single_message_receive_state_label me msg)) st tr)
-    invariant_mono := by grind[Bytes.Publishable.mono_fast, Trace.EventLogged.mono, Communication.Confidential.participantCompromised_le]
+    invariant_mono := by grind[Bytes.Publishable.mono_fast, Trace.EventLogged.mono, Communication.Confidential.participantCompromised.mono]
     knowableBy_of_invariant me st tr := by
       intro inv
       simp [single_message_receive_state.IsWellFormed_eq]
