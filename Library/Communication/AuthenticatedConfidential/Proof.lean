@@ -9,6 +9,10 @@ import all Library.Communication.AuthenticatedConfidential.Invariants
 public import Library.Communication.AuthenticatedConfidential.Api
 import all Library.Communication.AuthenticatedConfidential.Api
 
+public import DyleanExtensions.Bytes.Invariants
+
+public meta import DY.Meta.Step.Init
+
 namespace DY.Communication.AuthenticatedConfidential
 
 
@@ -524,7 +528,6 @@ theorem sendAuthenticatedConfidentialAttacker.proof
   grind
 
 
-
 @[instance]
 theorem sendAuthenticatedConfidential.proof
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
@@ -542,7 +545,7 @@ theorem sendAuthenticatedConfidential.proof
     (sendAuthenticatedConfidential sender receiver msg)
     (fun tr =>
       -- has to be ensured by higher layer, mainly concerning message label
-      msg.KnowableBy (ConfidentialCommunicationLabel receiver tr.length) tr
+      msg.KnowableBy (ConfidentialPreparedCommunicationLabel receiver) tr
       ∧ CommunicationInvariants.authenticatedConfidential tr sender receiver msg)
     (fun i tr => authenticatedConfidentialMessageSentAt tr.erase sender receiver msg i)
 := by
@@ -553,19 +556,12 @@ theorem sendAuthenticatedConfidential.proof
   -- cannot mark pre non_monotone otherwise
   unfold Triple
   intro tr pre inv
-  mark_non_monotone pre
 
   -- facts from precondition
-  have bytes_inv : msg.WellFormed tr := by grind
-  have canflow : (msg.label tr).CanFlow (ConfidentialCommunicationLabel receiver tr.length) tr.erase := by grind
-  have hl_inv : CommunicationInvariants.authenticatedConfidential tr sender receiver msg := by grind
-  mark_non_monotone bytes_inv
-  mark_non_monotone canflow
+  obtain ⟨⟨bytes_inv, canflow⟩, hl_inv⟩ := pre
 
   -- getTimestamp
-  step by grind
-  have cn : confidentiality_nonce = tr.length := by sorry
-  mark_non_monotone cn
+  step
 
   -- appendEntry
   let entry : TracePart.Exec := {sender, receiver, payload:=msg, confidentiality_nonce}
@@ -577,8 +573,10 @@ theorem sendAuthenticatedConfidential.proof
     simp[Bytes.KnowableBy]
     constructor
     . constructor
-      . grind[Bytes.WellFormed.mono]
       . grind
+      . apply Label.canFlow_trans _ (ConfidentialPreparedCommunicationLabel receiver) _ _
+        . assumption
+        . grind[ConfidentialPreparedCommunicationLabel_canflow_ConfidentialCommunicationLabel]
     . grind
   unfold authenticatedConfidentialMessageSentAt
   have h_at?_x : tr.at? x = some entry := by assumption
