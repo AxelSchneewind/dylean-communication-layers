@@ -149,9 +149,25 @@ theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
     . trivial
     intro entry tr h_post h_reach h_le
 
-    have sent_at : authenticatedConfidentialMessageSentAt tr entry.sender entry.receiver entry.payload handle := by
-      simp[authenticatedConfidentialMessageSentAt]
-      grind[TracePart.Exec]
+    have sent_at :
+      authenticatedConfidentialMessageSentAt tr entry.sender entry.receiver entry.payload handle ∨
+      authenticatedConfidentialMessageSentByAttackerAt tr entry.sender entry.receiver entry.payload handle
+    := by
+      cases h:entry.from_attacker
+      . left
+        exists entry.confidentiality_nonce
+        rw[←h]
+        -- grind should use this by itself?
+        have : entry = {sender:=entry.sender, receiver:=entry.receiver, payload:=entry.payload, confidentiality_nonce:=entry.confidentiality_nonce, from_attacker:=false} := by
+          apply TracePart.Exec.Eq'; repeat grind
+        grind
+      . right
+        exists entry.confidentiality_nonce
+        rw[←h]
+        -- grind should use this by itself?
+        have : entry = {sender:=entry.sender, receiver:=entry.receiver, payload:=entry.payload, confidentiality_nonce:=entry.confidentiality_nonce, from_attacker:=true} := by
+          apply TracePart.Exec.Eq'; repeat grind
+        grind
 
     apply Traceful.PreservesReachabilityFrom.bind
     . apply guard_preservesReachability
