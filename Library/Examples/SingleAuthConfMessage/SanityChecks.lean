@@ -272,7 +272,7 @@ theorem compromised_from_attackerProtocolRun_preservesReachability
 theorem compromised_from_attackerProtocolRun_properties:
   let tr := (compromised_from_attackerProtocolRun.run Trace.empty).snd.val
   tr.Reachable transitionSystem ∧
-  (∃ (tr1 : Nat), Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt tr alice bob msg tr1) ∧
+  (∃ (tr1 : Nat), Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentByAttackerAt tr alice bob msg tr1) ∧
   (∃ (tr2 : Nat), tr.EventLoggedAt ({sender:=alice, receiver:=bob, msg:={payload:=msg}} : single_message_receive_event) tr2)
   ∧ msg.AttackerKnows tr
   := by
@@ -280,7 +280,7 @@ theorem compromised_from_attackerProtocolRun_properties:
     refine ⟨ ?_, ?_ ⟩
     . apply Traceful.reachable_of_preservesReachability compromised_from_attackerProtocolRun_preservesReachability
       grind
-    simp only[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
+    simp only[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentByAttackerAt]
     constructor
     . refine ⟨ 1, 1, ?_ ⟩
       native_decide
