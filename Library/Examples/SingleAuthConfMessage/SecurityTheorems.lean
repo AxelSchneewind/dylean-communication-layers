@@ -27,8 +27,8 @@ theorem message_authentication
     tr.Reachable transitionSystem →
     (
         tr.EventLoggedAt ({sender, receiver, msg} : single_message_receive_event) receive_time →
-        (tr.prefix receive_time).EventLogged ({sender, receiver, msg} : single_message_send_event) ∨
-        Communication.AuthenticatedConfidential.participantAuthenticationCompromised tr sender
+        ((tr.prefix receive_time).EventLogged ({sender, receiver, msg} : single_message_send_event) ∨
+        Communication.AuthenticatedConfidential.participantAuthenticationCompromised tr sender)
     ) := by
       -- requires Trace.invariant_of_reachable.Part for Communication
       apply Trace.forall_reachable_of_forall_invariant
