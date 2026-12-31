@@ -27,7 +27,7 @@ def ConfidentialCommunicationLabel
 
 def ConfidentialPreparedCommunicationLabel
   (participant : Participant) : Label := {
-  IsCorrupt tr := ∃ confidentiality_nonce, messageConfidentialityCompromised tr participant confidentiality_nonce
+  IsCorrupt tr := ∃ msg_handle, messageConfidentialityCompromised tr participant msg_handle
   isCorrupt_mono tr1 tr2 := by
     intro h_le h_pre
     have ⟨nonce, h_pre ⟩ := h_pre
