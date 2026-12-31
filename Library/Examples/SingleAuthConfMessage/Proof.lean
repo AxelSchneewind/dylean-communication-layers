@@ -62,7 +62,7 @@ attribute [           scoped instance] HasBytesInvariants.bytesInv2
 
 end BytesInvariantsConfig
 
-public section Trace.Invariant
+public section TraceInvariant
 
 variable [HasBytesInvariants]
 
@@ -239,10 +239,10 @@ theorem single_message_receive_event_inv_imp_Invariant
 
 grind_pattern [grind_mono] single_message_receive_event_inv_imp_Invariant => ProtocolEvent.EventInv.Invariant tr st
 
-end Trace.Invariant
+end TraceInvariant
 
 -- Future work: the following section is boilerplate that could be meta-programmed
-public section Trace.InvariantConfig
+public section TraceInvariantConfig
 
 class HasTraceInvariant extends HasBytesInvariants where
   [traceInv: Trace.Invariant.Def]
@@ -269,7 +269,7 @@ attribute [           scoped instance] HasTraceInvariant.traceInv7
 attribute [           scoped instance] HasTraceInvariant.attBaseThm
 attribute [           scoped instance] HasTraceInvariant.attThm
 
-end Trace.InvariantConfig
+end TraceInvariantConfig
 
 public section Proofs
 
