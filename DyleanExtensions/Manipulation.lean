@@ -79,6 +79,7 @@ theorem getEntry?.proof
 
 
 -- there is a getEntry.proof already, so we have to define a new getEntry function
+@[expose]
 public
 def getEntryExtended
   [ExecTrace.Def] {EntryT: Type} [ExecTrace.Has EntryT]
