@@ -180,6 +180,7 @@ theorem compromisedConfidentialityProtocolRun_properties:
       grind
     refine ⟨ 3, ?_, ?_ ⟩
     . simp[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
+      exists 3
       native_decide
     . let bytes := (compromisedConfidentialityProtocolRun.run Trace.empty).fst.get (by native_decide)
       -- bytes were put onto network
@@ -281,7 +282,7 @@ theorem compromised_from_attackerProtocolRun_properties:
       grind
     simp only[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
     constructor
-    . refine ⟨ 1, ?_ ⟩
+    . refine ⟨ 1, 1, ?_ ⟩
       native_decide
     constructor
     . refine ⟨ 2, ?_ ⟩
