@@ -109,13 +109,13 @@ theorem sendAuthenticatedConfidentialAttacker.preservesReachability
   (sender receiver : Participant) (bytes : Bytes) (comp_handle: Nat)
   : (sendAuthenticatedConfidentialAttacker sender receiver bytes comp_handle).PreservesReachability config
     (fun tr => bytes.AttackerKnows tr)
-    (fun i tr => authenticatedConfidentialMessageSentAt tr sender receiver bytes i) := by
+    (fun i tr => authenticatedConfidentialMessageSentByAttackerAt tr sender receiver bytes i) := by
   intro tr h_reach h_pre
 
   constructor
   . have := TransitionSystem.preservesReachability_step sendAuthenticatedConfidentialAttacker.transitionSystem config (sender, receiver, bytes, comp_handle) tr h_reach (by grind[sendAuthenticatedConfidentialAttacker.transitionSystem])
     exact this.1
-  . simp only [sendAuthenticatedConfidentialAttacker, authenticatedConfidentialMessageSentAt, appendEntry, Traceful.run_bind, Traceful.run_mk]
+  . simp only [sendAuthenticatedConfidentialAttacker, authenticatedConfidentialMessageSentByAttackerAt, appendEntry, getEntryExtended, Traceful.run_bind, Traceful.run_mk]
     grind[Trace.at?_append_length]
 
 theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
