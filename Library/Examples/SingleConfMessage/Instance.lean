@@ -49,7 +49,7 @@ instance /-[Repr Communication.TracePart.Exec]-/ : Repr ExecTrace.Entry where
     -- how to used the (Repr ExecEntryT)-Instance from communication here?
     | ⟨ 1, e ⟩ => "communication (" ++ e.sender ++ " → " ++ e.receiver ++ "): " ++ (repr e.payload)
     | ⟨ 2, c ⟩ => "compromised " ++ repr c.participant
-    | ⟨ 3, l ⟩ => "attacker learns from compromised communication"
+    | ⟨ 3, _ ⟩ => "attacker learns from compromised communication"
     | ⟨ 4, r ⟩ => "random: " ++ (repr r.length) ++ "B sampled"
     | ⟨ 5, {ev} ⟩ => "send event " ++ ev.sender ++ ": " ++ (repr ev.msg.payload)
     | ⟨ 6, {ev} ⟩ => "recv event " ++ ev.receiver ++ ": " ++ (repr ev.msg.payload)

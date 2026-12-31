@@ -65,7 +65,7 @@ public
 instance [Bytes.Def] : DY.Printing.PayloadPrinter TracePart.Exec where
   tag := "Communication.Confidential.Compromise"
   render _bytes _st := "confidential communication was compromised"
-  principal st := ""
+  principal _st := ""
 
 public
 def entryPrinter [Bytes.Def] [DY.Printing.PayloadPrinter TracePart.Exec] : DY.Printing.EntryPrinter TracePart.Exec :=
