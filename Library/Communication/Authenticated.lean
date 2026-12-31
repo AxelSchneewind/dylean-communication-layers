@@ -108,17 +108,16 @@ public
 def authenticatedMessageSent (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) :=
   exists i, authenticatedMessageSentAt tr sender receiver bytes i
 
-public
+public section mono
+
+@[grind_mono→]
 theorem authenticatedMessageSent.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2
     → authenticatedMessageSentAt tr1 sender receiver bytes i
     → authenticatedMessageSentAt tr2 sender receiver bytes i
   := by unfold authenticatedMessageSentAt; grind[Trace.at?.mono]
 
-grind_pattern [grind_mono] authenticatedMessageSent.mono =>
-tr1 ≤ tr2, authenticatedMessageSentAt tr1 sender receiver bytes i
-
-public
+@[grind_mono→]
 theorem authenticatedMessageSent.mono' (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2
     → authenticatedMessageSentAt tr2 sender receiver bytes i
@@ -126,10 +125,7 @@ theorem authenticatedMessageSent.mono' (tr1 tr2 : ExecTrace) (sender receiver : 
     → authenticatedMessageSentAt tr1 sender receiver bytes i
   := by unfold authenticatedMessageSentAt; grind[Trace.at?_eq_some_iff]
 
-grind_pattern [grind_mono] authenticatedMessageSent.mono' =>
-tr1 ≤ tr2, i < tr1.length, authenticatedMessageSentAt tr1 sender receiver bytes i
-
-public
+@[grind_mono→]
 theorem authenticatedMessage.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
   : tr1 ≤ tr2
     → authenticatedMessageSent tr1 sender receiver bytes
@@ -139,8 +135,7 @@ theorem authenticatedMessage.mono (tr1 tr2 : ExecTrace) (sender receiver : Parti
     have := authenticatedMessageSent.mono tr1 tr2 sender receiver bytes
     grind[authenticatedMessageSent.mono]
 
-grind_pattern [grind_mono] authenticatedMessage.mono =>
-tr1 ≤ tr2, authenticatedMessageSent tr1 sender receiver bytes
+end mono
 
 
 section AttackerKnows
@@ -189,28 +184,24 @@ theorem authenticatedMessageSent_implies_AttackerKnows
 end AttackerKnows
 
 
+public section mono
 variable [ExecTrace has% Compromise]
 omit [Bytes.Def]
 
-public
+@[grind_mono→]
 theorem participantCompromisedAt.mono
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
     → participantCompromisedAt tr1 participant i → participantCompromisedAt tr2 participant i
   := by unfold participantCompromisedAt; grind
 
-grind_pattern [grind_mono] participantCompromisedAt.mono =>
-tr1 ≤ tr2, participantCompromisedAt tr1 participant i
-
-
-public
+@[grind_mono→]
 theorem participantCompromised.mono
   (tr1 tr2 : ExecTrace) (participant : Participant) :
     tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
     := by unfold participantCompromised participantCompromisedAt; grind
 
-grind_pattern [grind_mono] participantCompromised.mono =>
-tr1 ≤ tr2, participantCompromised tr1 participant
+end mono
 
 
 

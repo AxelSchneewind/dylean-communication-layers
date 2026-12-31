@@ -235,22 +235,18 @@ def authenticatedConfidentialMessageSent (tr : ExecTrace) (sender receiver : Par
 
 public section mono
 
+@[grind_mono→]
 theorem authenticatedConfidentialMessageSentAt.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2 → authenticatedConfidentialMessageSentAt tr1 sender receiver bytes i → authenticatedConfidentialMessageSentAt tr2 sender receiver bytes i
   := by unfold authenticatedConfidentialMessageSentAt; grind[Trace.at?.mono]
 
-grind_pattern [grind_mono] authenticatedConfidentialMessageSentAt.mono =>
-tr1 ≤ tr2, authenticatedConfidentialMessageSentAt tr1 sender receiver bytes i
-
-
+@[grind_mono→]
 theorem authenticatedConfidentialMessageSentAt.mono' (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2 → authenticatedConfidentialMessageSentAt tr2 sender receiver bytes i
     → i < tr1.length → authenticatedConfidentialMessageSentAt tr1 sender receiver bytes i
   := by unfold authenticatedConfidentialMessageSentAt; grind[Trace.at?_eq_some_iff]
 
-grind_pattern [grind_mono] authenticatedConfidentialMessageSentAt.mono' =>
-tr1 ≤ tr2, i < tr1.length, authenticatedConfidentialMessageSentAt tr1 sender receiver bytes i
-
+@[grind_mono→]
 theorem authenticatedConfidentialMessageSent.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
   : tr1 ≤ tr2 → authenticatedConfidentialMessageSent tr1 sender receiver bytes → authenticatedConfidentialMessageSent tr2 sender receiver bytes
   := by
@@ -258,72 +254,46 @@ theorem authenticatedConfidentialMessageSent.mono (tr1 tr2 : ExecTrace) (sender 
     have := authenticatedConfidentialMessageSentAt.mono tr1 tr2 sender receiver bytes
     grind[authenticatedConfidentialMessageSentAt.mono]
 
-grind_pattern [grind_mono] authenticatedConfidentialMessageSent.mono =>
-tr1 ≤ tr2, authenticatedConfidentialMessageSent tr1 sender receiver bytes
-
 variable [ExecTrace has% Compromise]
 omit [Bytes.Def]
 
+@[grind_mono→]
 theorem participantAuthenticationCompromisedAt.mono
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
     → participantAuthenticationCompromisedAt tr1 participant i → participantAuthenticationCompromisedAt tr2 participant i
-  := by
-    unfold participantAuthenticationCompromisedAt
-    grind
+  := by unfold participantAuthenticationCompromisedAt; grind
 
-grind_pattern [grind_mono] participantAuthenticationCompromisedAt.mono =>
-tr1 ≤ tr2, participantAuthenticationCompromisedAt tr1 participant i
-
+@[grind_mono→]
 theorem participantAuthenticationCompromised.mono
   (tr1 tr2 : ExecTrace) (participant : Participant) :
     tr1 ≤ tr2 → participantAuthenticationCompromised tr1 participant → participantAuthenticationCompromised tr2 participant
-    := by
-      unfold participantAuthenticationCompromised
-      unfold participantAuthenticationCompromisedAt
-      grind
+    := by unfold participantAuthenticationCompromised; unfold participantAuthenticationCompromisedAt; grind
 
-grind_pattern [grind_mono] participantAuthenticationCompromised.mono =>
-tr1 ≤ tr2, participantAuthenticationCompromised tr1 participant
-
+@[grind_mono→]
 theorem participantConfidentialityCompromisedAt.mono
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
   : tr1 ≤ tr2
     → participantConfidentialityCompromisedAt tr1 participant i → participantConfidentialityCompromisedAt tr2 participant i
-  := by
-    unfold participantConfidentialityCompromisedAt
-    grind
+  := by unfold participantConfidentialityCompromisedAt; grind
 
-grind_pattern [grind_mono] participantConfidentialityCompromisedAt.mono =>
-tr1 ≤ tr2, participantConfidentialityCompromisedAt tr1 participant i
-
+@[grind_mono→]
 theorem participantConfidentialityCompromised.mono
   (tr1 tr2 : ExecTrace) (participant : Participant) :
     tr1 ≤ tr2 → participantConfidentialityCompromised tr1 participant → participantConfidentialityCompromised tr2 participant
-    := by
-      unfold participantConfidentialityCompromised
-      unfold participantConfidentialityCompromisedAt
-      grind
+    := by unfold participantConfidentialityCompromised; unfold participantConfidentialityCompromisedAt; grind
 
-grind_pattern [grind_mono] participantConfidentialityCompromised.mono =>
-tr1 ≤ tr2, participantConfidentialityCompromised tr1 participant
-
+@[grind_mono→]
 theorem singleMessageConfidentialityCompromisedAt.mono
-    [Bytes.Def]
-    [ExecTrace.Has TracePart.Exec]
+    [Bytes.Def] [ExecTrace.Has TracePart.Exec]
     (tr1 tr2 : ExecTrace) (participant : Participant) (message_handle i : Nat)
   : tr1 ≤ tr2
     → singleMessageConfidentialityCompromisedAt tr1 participant message_handle i → singleMessageConfidentialityCompromisedAt tr2 participant message_handle i
-  := by
-    unfold singleMessageConfidentialityCompromisedAt
-    grind
+  := by unfold singleMessageConfidentialityCompromisedAt; grind
 
-grind_pattern [grind_mono] singleMessageConfidentialityCompromisedAt.mono =>
-tr1 ≤ tr2, singleMessageConfidentialityCompromisedAt tr1 participant message_handle i
-
+@[grind_mono→]
 theorem singleMessageConfidentialityCompromised.mono
-    [Bytes.Def]
-    [ExecTrace.Has TracePart.Exec]
+    [Bytes.Def] [ExecTrace.Has TracePart.Exec]
     (tr1 tr2 : ExecTrace) (participant : Participant) (message_handle : Nat)
   : tr1 ≤ tr2
     → singleMessageConfidentialityCompromised tr1 participant message_handle → singleMessageConfidentialityCompromised tr2 participant message_handle
@@ -331,28 +301,20 @@ theorem singleMessageConfidentialityCompromised.mono
     unfold singleMessageConfidentialityCompromised
     intro h_le pre
     obtain ⟨i, pre⟩ := pre
-    refine ⟨i, ?_⟩
+    exists i
     grind[singleMessageConfidentialityCompromisedAt.mono]
 
-grind_pattern [grind_mono] singleMessageConfidentialityCompromised.mono =>
-tr1 ≤ tr2, singleMessageConfidentialityCompromised tr1 participant message_handle
-
+@[grind_mono→]
 theorem messageConfidentialityCompromisedAt.mono
-    [Bytes.Def]
-    [ExecTrace.Has TracePart.Exec]
+    [Bytes.Def] [ExecTrace.Has TracePart.Exec]
     (tr1 tr2 : ExecTrace) (receiver: Participant) (message_handle i : Nat)
   : tr1 ≤ tr2
     → messageConfidentialityCompromisedAt tr1 receiver message_handle i → messageConfidentialityCompromisedAt tr2 receiver message_handle i
-  := by
-    unfold messageConfidentialityCompromisedAt
-    grind[participantConfidentialityCompromisedAt.mono, singleMessageConfidentialityCompromisedAt.mono]
+  := by unfold messageConfidentialityCompromisedAt; grind[participantConfidentialityCompromisedAt.mono, singleMessageConfidentialityCompromisedAt.mono]
 
-grind_pattern [grind_mono] messageConfidentialityCompromisedAt.mono =>
-tr1 ≤ tr2, messageConfidentialityCompromisedAt tr1 receiver message_handle i
-
+@[grind_mono→]
 theorem messageConfidentialityCompromised.mono
-    [Bytes.Def]
-    [ExecTrace.Has TracePart.Exec]
+    [Bytes.Def] [ExecTrace.Has TracePart.Exec]
   (tr1 tr2 : ExecTrace) (receiver: Participant) (message_handle : Nat) :
     tr1 ≤ tr2 → messageConfidentialityCompromised tr1 receiver message_handle → messageConfidentialityCompromised tr2 receiver message_handle
     := by
@@ -361,9 +323,6 @@ theorem messageConfidentialityCompromised.mono
       obtain ⟨i, pre⟩ := pre
       refine ⟨i, ?_⟩
       grind[singleMessageConfidentialityCompromised.mono, participantConfidentialityCompromised.mono]
-
-grind_pattern [grind_mono] messageConfidentialityCompromised.mono =>
-tr1 ≤ tr2, messageConfidentialityCompromised tr1 receiver message_handle
 
 end mono
 

@@ -107,6 +107,7 @@ public def getEntryExtended.post
       Trace.Invariant.Part.Invariant (tr.prefix timestamp) proofEntry ∧
       tr.at? timestamp = some proofEntry
 
+@[grind_mono→]
 public theorem getEntryExtended.post_le
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   {ExecEntryT : Type}
@@ -123,9 +124,6 @@ public theorem getEntryExtended.post_le
   → getEntryExtended.post timestamp entry tr2
   := by
     grind
-
-grind_pattern [grind_mono] getEntryExtended.post_le =>
-tr1 ≤ tr2, getEntryExtended.post timestamp entry tr1
 
 @[instance]
 public

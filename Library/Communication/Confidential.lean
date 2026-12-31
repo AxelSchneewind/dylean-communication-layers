@@ -102,6 +102,7 @@ theorem participantCompromisedAt_implies_participantCompromised
   := by
     grind[participantCompromised]
 
+@[grind_mono→]
 public
 theorem participantCompromisedAt.mono
     (tr1 tr2 : ExecTrace) (participant : Participant) (i : Nat)
@@ -111,16 +112,12 @@ theorem participantCompromisedAt.mono
     unfold participantCompromisedAt
     grind
 
-grind_pattern [grind_mono] participantCompromisedAt.mono => tr1 ≤ tr2, participantCompromisedAt tr1 participant i
-
+@[grind_mono→]
 public
 theorem participantCompromised.mono
   (tr1 tr2 : ExecTrace) (participant : Participant) :
     tr1 ≤ tr2 → participantCompromised tr1 participant → participantCompromised tr2 participant
     := by unfold participantCompromised participantCompromisedAt; grind
-
-grind_pattern [grind_mono] participantCompromised.mono => tr1 ≤ tr2, participantCompromised tr1 participant
-
 
 
 
@@ -166,6 +163,7 @@ def confidentialMessageSent (tr : ExecTrace) (sender receiver : Participant) (by
   exists i, confidentialMessageSentAt tr sender receiver bytes i
 
 
+@[grind_mono→]
 public
 theorem confidentialMessageSent.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2
@@ -175,9 +173,7 @@ theorem confidentialMessageSent.mono (tr1 tr2 : ExecTrace) (sender receiver : Pa
     unfold confidentialMessageSentAt
     grind[Trace.at?.mono]
 
-grind_pattern [grind_mono] confidentialMessageSent.mono =>
-tr1 ≤ tr2, confidentialMessageSentAt tr1 sender receiver bytes i
-
+@[grind_mono→]
 public
 theorem confidentialMessageSent.mono' (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2
@@ -188,9 +184,7 @@ theorem confidentialMessageSent.mono' (tr1 tr2 : ExecTrace) (sender receiver : P
       unfold confidentialMessageSentAt
       grind[Trace.at?_eq_some_iff]
 
-grind_pattern [grind_mono] confidentialMessageSent.mono' =>
-tr1 ≤ tr2, i < tr1.length, confidentialMessageSentAt tr1 sender receiver bytes i
-
+@[grind_mono→]
 public
 theorem confidentialMessage.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
   : tr1 ≤ tr2
@@ -200,8 +194,6 @@ theorem confidentialMessage.mono (tr1 tr2 : ExecTrace) (sender receiver : Partic
     unfold confidentialMessageSent
     have := confidentialMessageSent.mono tr1 tr2 sender receiver bytes
     grind[confidentialMessageSent.mono]
-
-grind_pattern [grind_mono] confidentialMessage.mono => tr1 ≤ tr2, confidentialMessageSent tr1 sender receiver bytes
 
 variable [ExecTrace has% Compromise]
 omit [Bytes.Def]

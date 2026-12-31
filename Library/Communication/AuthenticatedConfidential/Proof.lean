@@ -118,6 +118,7 @@ def publishCompromisedMessages.loopInv
       True
 
 omit [Bytes.Def] in
+@[grind_mono→]
 theorem publishCompromisedMessages.loopInv_le
   [ExecTrace.Def] [ProofTrace.Def]
   [ExecTrace has% Compromise]
@@ -133,9 +134,6 @@ theorem publishCompromisedMessages.loopInv_le
   rw[loopInv]
   rw[loopInv] at inv_pre
   grind [participantConfidentialityCompromised.mono, publishCompromisedMessages.loopInv]
-
-grind_pattern [grind_mono] publishCompromisedMessages.loopInv_le => tr1 ≤ tr2, publishCompromisedMessages.loopInv handle numbers x tr1
-
 
 omit [Bytes.Def] in
 theorem entry_at_implies_erase_entry_at_generic
@@ -611,6 +609,7 @@ def receiveAuthenticatedConfidential.post
       )
 
 omit [Trace.Invariant.Def] in
+@[grind_mono→]
 theorem receiveAuthenticatedConfidential.post.mono
   (sender receiver : Participant) (handle: Nat) (msg : Bytes) (tr1 tr2 : ProofTrace) :
   tr1 ≤ tr2 →
@@ -620,9 +619,6 @@ theorem receiveAuthenticatedConfidential.post.mono
   simp[receiveAuthenticatedConfidential.post]
   intro le first
   grind[grind_mono]
-
-grind_pattern[grind_mono] receiveAuthenticatedConfidential.post.mono =>
-tr1 ≤ tr2, receiveAuthenticatedConfidential.post sender receiver handle msg tr1
 
 
 @[instance]
