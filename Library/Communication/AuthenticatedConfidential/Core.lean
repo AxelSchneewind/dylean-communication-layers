@@ -67,6 +67,7 @@ structure TracePart.Exec where
   sender : Participant
   receiver : Participant
   confidentiality_nonce : Nat
+  from_attacker : Bool
   deriving DecidableEq
 
 public
@@ -171,34 +172,41 @@ end compromise
 public section compromise
 variable [ExecTrace.Def] [ExecTrace has% Compromise]
 
+@[grind]
 def participantAuthenticationCompromisedAt
   (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
     := tr.at? i = some (Compromise.Event.Authentication participant)
 
+@[grind]
 def participantAuthenticationCompromised
   (tr : ExecTrace) (participant : Participant) : Prop
     := ∃i, participantAuthenticationCompromisedAt tr participant i
 
 omit [ExecTrace has% Compromise]
 
+@[grind]
 def participantConfidentialityCompromisedAt
   (tr : ExecTrace) (participant : Participant) (i : Nat) : Prop
     := tr.at? i = some (Compromise.Event.Confidentiality participant)
 
+@[grind]
 def participantConfidentialityCompromised
   (tr : ExecTrace) (participant : Participant) : Prop
     := ∃i, participantConfidentialityCompromisedAt tr participant i
 
+@[grind]
 def singleMessageConfidentialityCompromisedAt
   [ExecTrace.Has TracePart.Exec]
   (tr : ExecTrace) (participant : Participant) (nonce comp_handle : Nat) : Prop
     := tr.at? comp_handle = some (Compromise.Event.MessageConfidentiality participant nonce)
 
+@[grind]
 def singleMessageConfidentialityCompromised
   [ExecTrace.Has TracePart.Exec]
   (tr : ExecTrace) (participant : Participant) (nonce : Nat) : Prop
     := ∃ comp_handle, singleMessageConfidentialityCompromisedAt tr participant nonce comp_handle
 
+@[grind]
 def messageConfidentialityCompromisedAt
   [ExecTrace.Has TracePart.Exec]
   (tr : ExecTrace) (receiver: Participant) (msg_handle comp_handle : Nat) : Prop
@@ -208,6 +216,7 @@ def messageConfidentialityCompromisedAt
       ∧ (participantConfidentialityCompromisedAt tr receiver comp_handle
         ∨ singleMessageConfidentialityCompromisedAt tr receiver entry.confidentiality_nonce comp_handle)
 
+@[grind]
 def messageConfidentialityCompromised
   [ExecTrace.Has TracePart.Exec]
   (tr : ExecTrace) (receiver: Participant) (msg_handle : Nat) : Prop
@@ -223,13 +232,23 @@ public section messaging
 variable [ExecTrace.Has TracePart.Exec]
 
 -- definitions like MessageSentAt from Network.lean
+-- TODO: define on proof trace
 @[expose, grind]
-def authenticatedConfidentialMessageSentAt (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat) :=
-  ∃ n, tr.at? i = some (TracePart.Exec.mk bytes sender receiver n)
+def authenticatedConfidentialMessageSentAt (tr : ExecTrace) (sender receiver : Participant) (payload : Bytes) (i : Nat) :=
+  ∃ confidentiality_nonce, tr.at? i = some ({payload, sender, receiver, confidentiality_nonce, from_attacker:=false} : TracePart.Exec)
+
+@[expose, grind]
+def authenticatedConfidentialMessageSentByAttackerAt (tr : ExecTrace) (sender receiver : Participant) (payload : Bytes) (i : Nat) :=
+  ∃ confidentiality_nonce, tr.at? i = some ({payload, sender, receiver, confidentiality_nonce, from_attacker:=true} : TracePart.Exec)
 
 @[expose, simp, grind]
 def authenticatedConfidentialMessageSent (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) :=
   ∃ i, authenticatedConfidentialMessageSentAt tr sender receiver bytes i
+
+@[expose, simp, grind]
+def authenticatedConfidentialMessageSentByAttacker (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) :=
+  ∃ i, authenticatedConfidentialMessageSentByAttackerAt tr sender receiver bytes i
+
 
 
 
@@ -239,6 +258,12 @@ public section mono
 theorem authenticatedConfidentialMessageSentAt.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
   : tr1 ≤ tr2 → authenticatedConfidentialMessageSentAt tr1 sender receiver bytes i → authenticatedConfidentialMessageSentAt tr2 sender receiver bytes i
   := by unfold authenticatedConfidentialMessageSentAt; grind[Trace.at?.mono]
+
+@[grind_mono→]
+theorem authenticatedConfidentialMessageSentByAttackerAt.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
+  : tr1 ≤ tr2 → authenticatedConfidentialMessageSentByAttackerAt tr1 sender receiver bytes i → authenticatedConfidentialMessageSentByAttackerAt tr2 sender receiver bytes i
+  := by unfold authenticatedConfidentialMessageSentByAttackerAt; grind[Trace.at?.mono]
+
 
 @[grind_mono→]
 theorem authenticatedConfidentialMessageSentAt.mono' (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (i : Nat)
@@ -253,6 +278,14 @@ theorem authenticatedConfidentialMessageSent.mono (tr1 tr2 : ExecTrace) (sender 
     unfold authenticatedConfidentialMessageSent
     have := authenticatedConfidentialMessageSentAt.mono tr1 tr2 sender receiver bytes
     grind[authenticatedConfidentialMessageSentAt.mono]
+
+@[grind_mono→]
+theorem authenticatedConfidentialMessageSentByAttacker.mono (tr1 tr2 : ExecTrace) (sender receiver : Participant) (bytes : Bytes)
+  : tr1 ≤ tr2 → authenticatedConfidentialMessageSentByAttacker tr1 sender receiver bytes → authenticatedConfidentialMessageSentByAttacker tr2 sender receiver bytes
+  := by
+    unfold authenticatedConfidentialMessageSentByAttacker
+    have := authenticatedConfidentialMessageSentByAttackerAt.mono tr1 tr2 sender receiver bytes
+    grind[authenticatedConfidentialMessageSentByAttackerAt.mono]
 
 variable [ExecTrace has% Compromise]
 omit [Bytes.Def]
@@ -407,13 +440,23 @@ def Compromise.TracePart.baseAttackerKnows [ExecTrace.Def] : Trace.BaseAttackerK
 
 
 
-
-
 namespace Compromise
 
 omit [Bytes.Def]
 
 @[grind .]
+public
+theorem confidentialityCompromisedAt_from_ExecTrace
+  [ExecTrace.Def] [ExecTrace has% Compromise]
+  (participant : Participant) (comp_handle : Nat) (tr : ExecTrace) :
+  (tr.at? comp_handle = some (Compromise.Event.Confidentiality participant))
+  ↔ participantConfidentialityCompromisedAt tr participant comp_handle
+  := by
+    simp[participantConfidentialityCompromisedAt]
+    done
+
+@[grind .]
+public
 theorem confidentialityCompromisedAt_from_ProofTrace
   [ExecTrace.Def] [ExecTrace has% Compromise]
   [ProofTrace.Def]
@@ -428,6 +471,25 @@ theorem confidentialityCompromisedAt_from_ProofTrace
     done
 
 @[grind .]
+public
+theorem messageConfidentialityCompromisedAt_from_ExecTrace
+  [Bytes.Def]
+  [ExecTrace.Def] [ExecTrace has% Compromise]
+  [ExecTrace has% AuthenticatedConfidential]
+  (message_handle comp_handle : Nat) (entry : AuthenticatedConfidential.TracePart.Exec) (tr : ExecTrace)
+  (msg_at?_x : tr.at? message_handle = some entry)
+  (h_at?_x :
+    tr.at? comp_handle = some (Compromise.Event.Confidentiality entry.receiver) ∨
+    tr.at? comp_handle = some (Compromise.Event.MessageConfidentiality entry.receiver entry.confidentiality_nonce)
+  )
+  : messageConfidentialityCompromisedAt tr entry.receiver message_handle comp_handle
+  := by
+    simp[messageConfidentialityCompromisedAt]
+    refine ⟨entry, ?_ ⟩
+    grind
+
+@[grind .]
+public
 theorem messageConfidentialityCompromisedAt_from_ProofTrace
   [Bytes.Def]
   [ExecTrace.Def] [ExecTrace has% Compromise]
@@ -464,6 +526,7 @@ theorem messageConfidentialityCompromisedAt_from_ProofTrace
         done
 
 @[grind .]
+public
 theorem authenticationCompromisedAt_from_ProofTrace
   [ExecTrace.Def] [ExecTrace has% Compromise]
   [ProofTrace.Def]
@@ -480,6 +543,19 @@ theorem authenticationCompromisedAt_from_ProofTrace
 end Compromise
 
 @[grind .]
+public
+theorem authenticationConfidentialMessageSentAt_from_ExecTrace
+  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec]
+  (sender receiver : Participant) (payload: Bytes) (msg_handle : Nat) (tr : ExecTrace) :
+  (∃ (confidentiality_nonce:Nat),
+  (tr.at? msg_handle = some ({sender, receiver, payload, confidentiality_nonce, from_attacker:=false} : TracePart.Exec)))
+   ↔ authenticatedConfidentialMessageSentAt tr sender receiver payload msg_handle
+  := by
+    simp[authenticatedConfidentialMessageSentAt]
+    done
+
+@[grind .]
+public
 theorem authenticationConfidentialMessageSentAt_from_ProofTrace
   [ExecTrace.Def]
   [ExecTrace.Has TracePart.Exec]
@@ -488,10 +564,39 @@ theorem authenticationConfidentialMessageSentAt_from_ProofTrace
   [ProofTrace.Part TracePart.Exec TracePart.Proof]
   (sender receiver : Participant) (payload: Bytes) (msg_handle : Nat) (tr : ProofTrace) :
   (∃ (confidentiality_nonce:Nat),
-  (tr.at? msg_handle = some ({sender, receiver, payload, confidentiality_nonce} : TracePart.Proof)))
+  (tr.at? msg_handle = some ({sender, receiver, payload, confidentiality_nonce, from_attacker:=false} : TracePart.Proof)))
    ↔ authenticatedConfidentialMessageSentAt tr.erase sender receiver payload msg_handle
   := by
     simp[authenticatedConfidentialMessageSentAt]
+    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
+    done
+
+@[grind .]
+public
+theorem authenticationConfidentialMessageSentByAttackerAt_from_ExecTrace
+  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec]
+  (sender receiver : Participant) (payload: Bytes) (msg_handle : Nat) (tr : ExecTrace) :
+  (∃ (confidentiality_nonce:Nat),
+  (tr.at? msg_handle = some ({sender, receiver, payload, confidentiality_nonce, from_attacker:=true} : TracePart.Exec)))
+   ↔ authenticatedConfidentialMessageSentByAttackerAt tr sender receiver payload msg_handle
+  := by
+    simp[authenticatedConfidentialMessageSentByAttackerAt]
+    done
+
+@[grind .]
+public
+theorem authenticationConfidentialMessageSentByAttackerAt_from_ProofTrace
+  [ExecTrace.Def]
+  [ExecTrace.Has TracePart.Exec]
+  [ProofTrace.Def]
+  [ProofTrace.Has TracePart.Proof]
+  [ProofTrace.Part TracePart.Exec TracePart.Proof]
+  (sender receiver : Participant) (payload: Bytes) (msg_handle : Nat) (tr : ProofTrace) :
+  (∃ (confidentiality_nonce:Nat),
+  (tr.at? msg_handle = some ({sender, receiver, payload, confidentiality_nonce, from_attacker:=true} : TracePart.Proof)))
+   ↔ authenticatedConfidentialMessageSentByAttackerAt tr.erase sender receiver payload msg_handle
+  := by
+    simp[authenticatedConfidentialMessageSentByAttackerAt]
     simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
     done
 

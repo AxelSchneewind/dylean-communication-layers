@@ -27,16 +27,27 @@ grind_pattern [grind_mono] CommunicationInvariants.authenticatedConfidential_mon
 tr1 ≤ tr2, CommunicationInvariants.authenticatedConfidential tr1 sender receiver payload
 
 public section invariants
-
--- entry invariant
-instance
+variable
   [ExecTrace.Def] [ExecTrace has% Compromise]
   [ExecTrace.Has TracePart.Exec]
   [ProofTrace.Def] [Bytes.Invariants.Def]
   [CommunicationInvariants]
+
+-- entry invariant
+instance
   : Trace.Invariant.Part TracePart.Proof
 where
   Invariant tr entry :=
+    -- sent by attacker or :
+    ( ¬ entry.from_attacker ∧
+      (
+        CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload
+      ∧ CommunicationInvariants.confidential tr entry.sender entry.receiver entry.payload
+      ∧ (entry.payload.KnowableBy (ConfidentialPreparedCommunicationLabel entry.receiver) tr)
+      )
+    )
+    ∨ ( entry.from_attacker ∧
+      participantAuthenticationCompromised tr.erase entry.sender ∧
       entry.payload.Publishable tr
     ∨ (entry.payload.KnowableBy (ConfidentialCommunicationLabel entry.receiver tr.length) tr
       ∧ (CommunicationInvariants.authenticatedConfidential tr entry.sender entry.receiver entry.payload))

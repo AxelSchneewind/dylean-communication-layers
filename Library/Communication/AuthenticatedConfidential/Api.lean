@@ -44,7 +44,7 @@ variable [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ExecTrace.Has Random.Tr
 
 def sendAuthenticatedConfidential (sender receiver : Participant) (msg: Bytes): Traceful Nat := do
   let confidentiality_nonce ← getTimestamp
-  let entry := ({sender, receiver, payload:=msg, confidentiality_nonce}: TracePart.Exec)
+  let entry := ({sender, receiver, payload:=msg, confidentiality_nonce, from_attacker:=false}: TracePart.Exec)
   appendEntry entry
 
 def receiveAuthenticatedConfidential (sender receiver : Participant) (handle: Nat): Traceful Bytes := do
@@ -59,10 +59,10 @@ def sendAuthenticatedConfidentialAttacker [ExecTrace has% Compromise]
   (sender receiver : Participant) (msg: Bytes) (comp_handle: Nat): Traceful Nat := do
   -- check compromise
   let comp_entry: Compromise.TracePart.Exec ← getEntryExtended comp_handle
-  guard (comp_entry.participant = sender)
+  guard (comp_entry = .Authentication sender)
   -- send
   let confidentiality_nonce ← getTimestamp
-  let entry := ({sender, receiver, payload:=msg, confidentiality_nonce}: TracePart.Exec)
+  let entry := ({sender, receiver, payload:=msg, confidentiality_nonce, from_attacker:=true}: TracePart.Exec)
   appendEntry entry
 
 def receiveAuthenticatedConfidentialAttacker [ExecTrace has% Compromise]

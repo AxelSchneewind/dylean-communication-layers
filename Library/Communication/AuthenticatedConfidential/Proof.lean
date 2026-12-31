@@ -514,7 +514,7 @@ theorem sendAuthenticatedConfidentialAttacker.proof
   -- getTimestamp
   step
   -- appendEntry
-  let entry : TracePart.Exec := ({sender, receiver, payload:=msg, confidentiality_nonce}:TracePart.Exec)
+  let entry : TracePart.Exec := ({sender, receiver, payload:=msg, confidentiality_nonce, from_attacker:=true}:TracePart.Exec)
   step with ⟨ fun _ => entry ⟩ by
     simp_all [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant]
     grind
@@ -564,7 +564,7 @@ theorem sendAuthenticatedConfidential.proof
   step
 
   -- appendEntry
-  let entry : TracePart.Exec := {sender, receiver, payload:=msg, confidentiality_nonce}
+  let entry : TracePart.Exec := {sender, receiver, payload:=msg, confidentiality_nonce, from_attacker:=false}
   step with ⟨ fun _ => entry ⟩ by
     simp_all [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant]
     constructor
