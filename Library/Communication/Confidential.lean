@@ -60,8 +60,8 @@ structure TracePart.Exec where
   deriving DecidableEq
 
 public
-instance : Repr CommunicationCompromiseEvent where
-  reprPrec e _ := "" -- "compromised: " ++ e.compromise_handle
+instance : Repr TracePart.Exec where
+  reprPrec e _ := "compromised: " ++ (repr e.compromise_handle)
 
 end AttackerLearns
 
@@ -656,9 +656,8 @@ theorem receiveConfidentialAttacker.proof
 
 
 
--- cannot omit as step would fail
+-- False positive: cannot omit as step would fail
 -- omit [Bytes.Invariants.Lawful]
-
 @[instance]
 public
 theorem sendConfidentialAttacker.proof
@@ -756,9 +755,8 @@ theorem compromiseParticipant.preservesReachability
   constructor
   . have := TransitionSystem.preservesReachability_step compromiseParticipant.transitionSystem config participant tr h_reach (by trivial)
     exact this.1
-  . simp only [compromiseParticipant, appendEntry, Traceful.run_mk]
-    --grind[Trace.at?_append_length]
-    sorry
+  . simp only [compromiseParticipant, appendEntry, Traceful.run_bind, Traceful.run_mk, Traceful.run_pure]
+    grind[Trace.at?_append_append_length, Trace.at?_append_length]
 
 public
 theorem sendConfidential.preservesReachability
