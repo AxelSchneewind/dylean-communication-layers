@@ -349,7 +349,7 @@ theorem send_message.proof (sender receiver: Participant) (state_id: Nat)
         rw[l]
         apply Label.canFlow_trans _ (ConfidentialPreparedCommunicationLabel receiver) _ _
         . apply single_message_label_canflow_communication_label
-        . apply ConfidentialPreparedCommunicationLabel_canflow_ConfidentialCommunicationLabel
+        . grind
       . grind
     trivial
 
