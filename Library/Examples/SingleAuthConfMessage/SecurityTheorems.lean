@@ -74,7 +74,7 @@ theorem confidentiality
       have : (msg.payload.label (tr.prefix send_time)).IsCorrupt tr.erase := by grind
       rw[send_event_inv] at this
       simp[Label.isCorrupt_join] at this
-      simp[ConfidentialPreparedCommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this
+      simp[CommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this
       obtain conf | send | recv := this
       . grind
       -- . obtain ⟨handle, ⟨ payload, sender, receiver⟩, ⟨entry_at, recv_eq, comp ⟩ ⟩ := conf

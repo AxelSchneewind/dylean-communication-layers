@@ -57,23 +57,13 @@ where
       (
         CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload
       ∧ CommunicationInvariants.confidential tr entry.sender entry.receiver entry.payload
-      ∧ (entry.payload.KnowableBy (ConfidentialPreparedCommunicationLabel entry.receiver) tr)
+      ∧ (entry.payload.KnowableBy (CommunicationLabel entry.receiver) tr)
       )
     )
     ∨ ( entry.from_attacker ∧
       participantAuthenticationCompromised tr.erase entry.sender ∧
       entry.payload.Publishable tr
     )
-    -- -- sent by attacker or :
-    -- (entry.from_attacker ∨
-    --   CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload)
-    -- ∧ (
-    --   -- label corrupt
-    --   entry.payload.Publishable tr ∨
-    --   (entry.payload.KnowableBy (ConfidentialCommunicationLabel entry.receiver tr.length) tr ∧ (CommunicationInvariants.confidential tr entry.sender entry.receiver entry.payload)))
-    -- ∧ (¬ entry.from_attacker ∨
-    --   participantAuthenticationCompromised tr.erase entry.sender
-    -- )
 
 theorem FromAttacker_or_Authenticated_from_Invariant (tr: ProofTrace) (entry : TracePart.Proof)
   (h_inv : Trace.Invariant.Part.Invariant tr entry) :

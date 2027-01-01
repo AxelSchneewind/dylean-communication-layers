@@ -19,13 +19,13 @@ variable [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ExecTrace has% Compromi
 -- Label to represent compromising a participants communication.
 -- If this label is corrupt, all messages sent to this participant
 -- can be read.
-def ConfidentialCommunicationLabel
+def CommunicationLabelInflight
   (participant : Participant) (confidentiality_nonce : Nat) : Label := {
   IsCorrupt tr := messageConfidentialityCompromised tr participant confidentiality_nonce
   isCorrupt_mono tr1 tr2 := messageConfidentialityCompromised.mono tr1 tr2 participant confidentiality_nonce
 }
 
-def ConfidentialPreparedCommunicationLabel
+def CommunicationLabel
   (participant : Participant) : Label := {
   IsCorrupt tr := ∃ msg_handle, messageConfidentialityCompromised tr participant msg_handle
   isCorrupt_mono tr1 tr2 := by
@@ -35,11 +35,11 @@ def ConfidentialPreparedCommunicationLabel
     grind[messageConfidentialityCompromised.mono]
 }
 
-theorem ConfidentialPreparedCommunicationLabel_canflow_ConfidentialCommunicationLabel
+theorem CommunicationLabel_canflow_CommunicationLabelInflight
   (receiver : Participant) (msg_handle : Nat) (tr : ExecTrace) :
-  (ConfidentialPreparedCommunicationLabel receiver).CanFlow (ConfidentialCommunicationLabel receiver msg_handle) tr
+  (CommunicationLabel receiver).CanFlow (CommunicationLabelInflight receiver msg_handle) tr
   := by
-    simp[Label.CanFlow, ConfidentialPreparedCommunicationLabel, ConfidentialCommunicationLabel]
+    simp[Label.CanFlow, CommunicationLabel, CommunicationLabelInflight]
     intro trLater h_le comp
     refine ⟨msg_handle, ?_ ⟩
     simp[messageConfidentialityCompromised]

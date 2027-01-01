@@ -95,7 +95,7 @@ abbrev single_message_state_label (sender receiver: Participant) (msg : single_m
 public
 abbrev single_message_label
   (sender receiver : Participant) (msg : single_message) : Label :=
-      (ConfidentialPreparedCommunicationLabel receiver).join
+      (CommunicationLabel receiver).join
       (single_message_state_label sender receiver msg)
 
 public
@@ -114,7 +114,7 @@ theorem single_message_label_canflow_receive_state
 
 public
 theorem single_message_label_canflow_communication_label
-  : (single_message_label sender receiver msg).CanFlow (ConfidentialPreparedCommunicationLabel receiver) tr
+  : (single_message_label sender receiver msg).CanFlow (CommunicationLabel receiver) tr
   := by
     simp[single_message_label, single_message_state_label, single_message_receive_state_label]
     grind
