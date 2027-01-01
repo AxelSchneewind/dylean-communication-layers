@@ -368,7 +368,7 @@ theorem publishCompromisedMessages.proof
   (comp_handle: Nat)
   : HoareTriple
     (publishCompromisedMessages comp_handle)
-    (fun tr => ∃ participant, participantConfidentialityCompromisedAt tr.erase participant comp_handle)
+    (fun _tr => True)
     (fun _i _tr => True)
 := by
   unfold publishCompromisedMessages
@@ -378,7 +378,7 @@ theorem publishCompromisedMessages.proof
   }: LoopInvariantAndProof _ _) ⟩ by
     trivial
 
-  step by grind
+  step
   trivial
 
   -- proof for loop step
@@ -424,16 +424,49 @@ theorem compromiseParticipantConfidentiality.proof
     grind
 
   -- publishCompromisedMessages
-  step by
-    refine ⟨participant,?_⟩
-    grind
+  step
 
   -- pure
   step
 
-  unfold participantConfidentialityCompromised participantConfidentialityCompromisedAt
-  have h_at?_r : tr.at? r = some (Compromise.Event.Confidentiality participant) := by assumption
   grind
+
+@[instance]
+theorem compromiseMessageConfidentiality.proof
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
+  [CommunicationInvariants]
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace has% Compromise]
+  [ExecTrace has% Network]
+  [ProofTrace.Has TracePart.Proof]
+  [ProofTrace.Has Compromise.TracePart.Proof]
+  [ProofTrace.Has Network.TracePart.Exec]
+  [Trace.Invariant.Has TracePart.Proof]
+  [Trace.Invariant.Has Compromise.TracePart.Proof]
+  [Trace.Invariant.Has Network.TracePart.Exec]
+  [Trace.BaseAttackerKnows.Def] [Bytes.AttackerKnows.Def]
+  (participant: Participant) (nonce: Nat)
+  : HoareTriple (compromiseMessageConfidentiality participant nonce)
+    (fun _ => True)
+    (fun handle tr => singleMessageConfidentialityCompromisedAt tr.erase participant nonce handle)
+:= by
+  unfold compromiseMessageConfidentiality
+
+  -- appendEntry
+  let entry := Compromise.Event.MessageConfidentiality participant nonce
+  step with ⟨ fun _ => entry ⟩ by
+    simp[Trace.Invariant.Part.Invariant, ProofTrace.Part.erase]
+    grind
+
+  -- publishCompromisedMessages
+  step
+
+  -- pure
+  step
+
+  grind
+
 
 
 @[instance]
@@ -479,11 +512,11 @@ theorem sendAuthenticatedConfidentialAttacker.proof
       grind
     . simp[Bytes.Publishable]
       constructor
-      grind
+      . grind
       apply Label.canFlow_trans _ Label.pub
-      grind
-      grind
-  grind[Trace.at?_erase_eq_none]
+      . grind
+      . grind
+  grind
 
 section
 variable

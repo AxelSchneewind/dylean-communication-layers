@@ -45,6 +45,7 @@ def receiveAuthenticatedConfidentialAttacker.transitionSystem: TransitionSystem 
 
 def compromiseParticipantAuthentication.transitionSystem: TransitionSystem := .make compromiseParticipantAuthentication
 def compromiseParticipantConfidentiality.transitionSystem: TransitionSystem := .make compromiseParticipantConfidentiality
+def compromiseMessageConfidentiality.transitionSystem: TransitionSystem := .make (fun (part, nonce) => compromiseMessageConfidentiality part nonce)
 
 end
 
@@ -211,11 +212,12 @@ variable
 
 -- analogous to LongTermKeys
 @[expose]
-def transitionSystem.internal (i:Fin 4) : TransitionSystem := match i with
+def transitionSystem.internal (i:Fin 5) : TransitionSystem := match i with
   | 0 => compromiseParticipantAuthentication.transitionSystem
   | 1 => compromiseParticipantConfidentiality.transitionSystem
-  | 2 => receiveAuthenticatedConfidentialAttacker.transitionSystem
-  | 3 => sendAuthenticatedConfidentialAttacker.transitionSystem
+  | 2 => compromiseMessageConfidentiality.transitionSystem
+  | 3 => receiveAuthenticatedConfidentialAttacker.transitionSystem
+  | 4 => sendAuthenticatedConfidentialAttacker.transitionSystem
 
 
 @[expose]
@@ -226,8 +228,9 @@ def transitionSystem : TransitionSystem :=
 -- required in order to use the individual configs directly
 instance: TransitionSystem.HasStep compromiseParticipantAuthentication.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 0) (.combine (transitionSystem.internal))
 instance: TransitionSystem.HasStep compromiseParticipantConfidentiality.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 1) (.combine (transitionSystem.internal))
-instance: TransitionSystem.HasStep receiveAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 2) (.combine (transitionSystem.internal))
-instance: TransitionSystem.HasStep sendAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 3) (.combine (transitionSystem.internal))
+instance: TransitionSystem.HasStep compromiseMessageConfidentiality.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 2) (.combine (transitionSystem.internal))
+instance: TransitionSystem.HasStep receiveAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 3) (.combine (transitionSystem.internal))
+instance: TransitionSystem.HasStep sendAuthenticatedConfidentialAttacker.transitionSystem transitionSystem := inferInstanceAs <| TransitionSystem.HasStep (transitionSystem.internal 4) (.combine (transitionSystem.internal))
 
 
 variable
@@ -275,6 +278,20 @@ instance: Trace.invariant_of_reachable.Part compromiseParticipantConfidentiality
     refine ⟨ trp, ?_ ⟩
     grind
 
+instance: Trace.invariant_of_reachable.Part compromiseMessageConfidentiality.transitionSystem where
+  pf input := by
+    let ⟨ participant, nonce ⟩  := input
+    apply HoareTriple.mk
+    let pf := (compromiseMessageConfidentiality.proof participant nonce).pf
+    unfold Triple at *
+    unfold compromiseMessageConfidentiality.transitionSystem
+    simp
+    simp at pf
+    intro tr h_inv
+    let ⟨ trp, pf ⟩ := pf tr h_inv
+    refine ⟨ trp, ?_ ⟩
+    grind
+
 instance: Trace.invariant_of_reachable.Part receiveAuthenticatedConfidentialAttacker.transitionSystem where
   pf input := by
     have ⟨ sender, receiver, handle, comp_handle ⟩ := input
@@ -305,8 +322,9 @@ instance: Trace.invariant_of_reachable.Part sendAuthenticatedConfidentialAttacke
 instance: ∀ i, Trace.invariant_of_reachable.Part (transitionSystem.internal i)
   | 0 => inferInstanceAs <| Trace.invariant_of_reachable.Part compromiseParticipantAuthentication.transitionSystem
   | 1 => inferInstanceAs <| Trace.invariant_of_reachable.Part compromiseParticipantConfidentiality.transitionSystem
-  | 2 => inferInstanceAs <| Trace.invariant_of_reachable.Part receiveAuthenticatedConfidentialAttacker.transitionSystem
-  | 3 => inferInstanceAs <| Trace.invariant_of_reachable.Part sendAuthenticatedConfidentialAttacker.transitionSystem
+  | 2 => inferInstanceAs <| Trace.invariant_of_reachable.Part compromiseMessageConfidentiality.transitionSystem
+  | 3 => inferInstanceAs <| Trace.invariant_of_reachable.Part receiveAuthenticatedConfidentialAttacker.transitionSystem
+  | 4 => inferInstanceAs <| Trace.invariant_of_reachable.Part sendAuthenticatedConfidentialAttacker.transitionSystem
 
 instance: Trace.invariant_of_reachable.Part (transitionSystem) := inferInstanceAs (Trace.invariant_of_reachable.Part (.combine transitionSystem.internal))
 

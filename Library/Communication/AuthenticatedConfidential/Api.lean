@@ -36,6 +36,14 @@ def compromiseParticipantConfidentiality
   publishCompromisedMessages r
   return r
 
+def compromiseMessageConfidentiality
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace has% Network]
+  (participant : Participant) (nonce : Nat): Traceful Nat := do
+  let r ← appendEntry (Compromise.Event.MessageConfidentiality participant nonce)
+  publishCompromisedMessages r
+  return r
+
 end compromise
 
 
