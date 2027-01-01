@@ -53,7 +53,7 @@ where
       have : (ConfidentialCommunicationLabel entry.receiver trBefore.length).IsCorrupt tr := by
         simp[ConfidentialCommunicationLabel]
         grind[messageConfidentialityCompromised.mono]
-      obtain valid | from_attacker := invBefore
+      obtain honest | from_attacker := invBefore
       . grind
       . have : (entry.payload.label trBefore).CanFlow (ConfidentialCommunicationLabel entry.receiver trBefore.length) tr := by grind
         grind[Label.CanFlow]
@@ -230,7 +230,7 @@ theorem tryPublishMessage_ParticipantCompromised.proof
 
         constructor
         . grind
-        . obtain valid | from_attacker := proof_entry_inv <;>
+        . obtain honest | from_attacker := proof_entry_inv <;>
           . have : (ConfidentialCommunicationLabel participant msg_handle).IsCorrupt tr.erase := by
               simp[ConfidentialCommunicationLabel]
               refine ⟨msg_proof_entry, ?_⟩
@@ -301,7 +301,7 @@ theorem tryPublishMessage_SingleMessageCompromised.proof
 
         constructor
         . grind
-        . obtain valid | from_attacker := proof_entry_inv <;>
+        . obtain honest | from_attacker := proof_entry_inv <;>
           . have : (ConfidentialCommunicationLabel participant msg_handle).IsCorrupt tr.erase := by
               simp[ConfidentialCommunicationLabel]
               refine ⟨msg_proof_entry, ?_⟩
@@ -652,7 +652,7 @@ theorem receiveAuthenticatedConfidential.post.mono
 := by
   unfold post
   intro le first
-  obtain ⟨ _, valid | from_attacker ⟩ := first
+  obtain ⟨ _, honest | from_attacker ⟩ := first
   . refine ⟨ ?_, ?_⟩
     . grind[Bytes.Invariant.mono_fast]
     . left
@@ -702,7 +702,7 @@ theorem receiveAuthenticatedConfidential.proof
   have : x = entry.payload := by grind
   have : x.Invariant tr := by grind
   refine ⟨by grind, ?_⟩
-  obtain valid | from_attacker := entry_inv
+  obtain honest | from_attacker := entry_inv
   . left
     refine ⟨ ?_, ?_, ?_, ?_⟩
     . -- proves sentAt from entry_at_handle and equalities
@@ -773,7 +773,7 @@ theorem receiveAuthenticatedConfidentialAttacker.proof
   have : receiver = entry.receiver := by grind
   have : x.Invariant tr := by grind
   refine ⟨by grind, ?_⟩
-  obtain valid | from_attacker := entry_inv
+  obtain honest | from_attacker := entry_inv
   . left
     refine ⟨?_,?_,?_,?_⟩
     . grind[AuthenticatedConfidential.TracePart.Exec]

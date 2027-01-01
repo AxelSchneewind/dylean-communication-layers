@@ -217,7 +217,7 @@ theorem receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
   intro h bytes_inv post
   simp[ProtocolEvent.EventInv.Invariant]
   simp[receiveAuthenticatedConfidential.post] at post
-  obtain ⟨ inv, valid | from_attacker ⟩ := post
+  obtain ⟨ inv, honest | from_attacker ⟩ := post
   . -- normal send function
     simp[CommunicationInvariants.confidential, CommunicationInvariants.authenticated] at valid
     constructor
@@ -248,7 +248,7 @@ theorem receiveAuthenticatedConfidentialPost_implies_receive_state_invariant
   intro h bytes_inv post
   simp[PersistentLocalState.LocalStateInv.Invariant]
   simp[receiveAuthenticatedConfidential.post] at post
-  obtain ⟨ inv, valid | from_attacker ⟩ := post
+  obtain ⟨ inv, honest | from_attacker ⟩ := post
   . -- normal send function
     simp_all[CommunicationInvariants.confidential]
     grind
