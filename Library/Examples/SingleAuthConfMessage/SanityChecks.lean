@@ -1,7 +1,5 @@
 module
 
-import DY.Meta
-import DY.Meta.Utils
 public import Library.Examples.SingleAuthConfMessage.Specification
 public import Library.Examples.SingleAuthConfMessage.SecurityTheorems
 import Library.Examples.SingleAuthConfMessage.Instance
@@ -9,18 +7,15 @@ public meta import Library.Examples.SingleAuthConfMessage.Instance
 
 import all Library.Communication.AuthenticatedConfidential
 
-public meta import Library.Examples.SingleAuthConfMessage.Printing
 
-import all DY.Actions.ProtocolEvent
+import all DY.Actions.Network
 import all DyleanExtensions.Actions.ProtocolEvent
-
 import all DY.Bytes.AttackerKnowledge
-import all DY.Misc.Fixpoint
 
 -- for formatting
+public meta import Library.Examples.SingleAuthConfMessage.Printing
 public import Init.Data.Format.Basic
 
-public import Library.Communication
 
 namespace DY.Example.SingleAuthConfMessage
 
@@ -92,9 +87,8 @@ theorem honestProtocolRun_properties:
     refine ⟨ ?_, ?_, ?_ ⟩
     native_decide
     native_decide
-    simp[Bytes.AttackerKnows]
+    intro a
     sorry
-    --grind
 
 #print axioms honestProtocolRun_properties
 
@@ -182,14 +176,10 @@ theorem compromisedConfidentialityProtocolRun_properties:
     . simp[Communication.AuthenticatedConfidential.authenticatedConfidentialMessageSentAt]
       exists 3
       native_decide
-    . let bytes := (compromisedConfidentialityProtocolRun.run Trace.empty).fst.get (by native_decide)
-      -- bytes were put onto network
+    . -- bytes were put onto network
       apply Trace.attackerKnows_of_messageSentAt _ _ 5
-      -- QUESTION: cannot native_decide on MessageSentAt
-      -- rw[Trace.MessageSentAt]
-      -- native_decide
-      sorry
-
+      simp[Trace.messageSentAt_iff_messageSentAt?_eq_some]
+      native_decide
 
     done
 
