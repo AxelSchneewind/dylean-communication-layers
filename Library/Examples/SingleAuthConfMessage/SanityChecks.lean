@@ -42,25 +42,11 @@ theorem ProtocolRun_preservesReachability
   : ProtocolRun.PreservesReachability transitionSystem (fun _ => True) (fun _ _ => True)
 := by
   unfold ProtocolRun
-
   intro tr reach _
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step prepare_message.transitionSystem _ (alice, bob)
-  . assumption
-  . assumption
-  intro i tr post tr_inv le
 
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step send_message.transitionSystem _ (alice, bob, i)
-  . assumption
-  . assumption
-  intro j tr post tr_inv le
-
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
-  . assumption
-  . assumption
-  intro j tr post tr_inv le
+  reachability_step i prepare_message (alice, bob)
+  reachability_step j send_message (alice, bob, i)
+  reachability_step m receive_message (alice, bob, j)
 
   apply Traceful.PreservesReachabilityFrom.pure
   grind
@@ -133,69 +119,15 @@ theorem ProtocolRun_preservesReachability
   unfold ProtocolRun
   intro tr tr_inv _
 
-  -- prepare_message
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step prepare_message.transitionSystem _ (alice, bob)
-  . assumption
-  . assumption
-  intro i tr post tr_inv le
-
-  -- send_message
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step send_message.transitionSystem _ (alice, bob, i)
-  . assumption
-  . assumption
-  intro j tr post tr_inv le
-
-  -- compromiseParticipant
-  apply Traceful.PreservesReachabilityFrom.bind
-  -- . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality.transitionSystem _ (bob)
-  . apply Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality.preservesReachability _ (bob)
-  . assumption
-  . assumption
-  intro c tr post tr_inv le
-
-  -- receiveAuthenticatedConfidential
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.receiveAuthenticatedConfidentialAttacker.transitionSystem _ (alice, bob, j, c)
-  . assumption
-  . assumption
-  intro msg' tr post tr_inv le
-
-  -- receive_message
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
-  . assumption
-  . assumption
-  intro j tr post tr_inv le
-
-  -- prepare_message
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step prepare_message.transitionSystem _ (alice, bob)
-  . assumption
-  . assumption
-  intro i tr post tr_inv le
-
-  -- send_message
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step send_message.transitionSystem _ (alice, bob, i)
-  . assumption
-  . assumption
-  intro j tr post tr_inv le
-
-  -- receiveAuthenticatedConfidential
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.receiveAuthenticatedConfidentialAttacker.transitionSystem _ (alice, bob, j, c)
-  . assumption
-  . assumption
-  intro msg' tr post tr_inv le
-
-  -- receive_message
-  apply Traceful.PreservesReachabilityFrom.bind
-  . apply TransitionSystem.preservesReachability_step receive_message.transitionSystem _ (alice, bob, j)
-  . assumption
-  . assumption
-  intro j tr post tr_inv le
+  reachability_step i prepare_message (alice, bob)
+  reachability_step j send_message (alice, bob, i)
+  reachability_step c Communication.AuthenticatedConfidential.compromiseParticipantConfidentiality (bob)
+  reachability_step msg' Communication.AuthenticatedConfidential.receiveAuthenticatedConfidentialAttacker (alice, bob, j, c)
+  reachability_step j receive_message (alice, bob, j)
+  reachability_step i prepare_message (alice, bob)
+  reachability_step j send_message (alice, bob, i)
+  reachability_step c2 Communication.AuthenticatedConfidential.receiveAuthenticatedConfidentialAttacker (alice, bob, j, c)
+  reachability_step j2 receive_message (alice, bob, j)
 
   apply Traceful.PreservesReachabilityFrom.pure
   . grind
@@ -329,13 +261,8 @@ theorem ProtocolRun_preservesReachability
   unfold ProtocolRun
   intro i tr tr_inv
 
-  -- compromiseParticipant
-  apply Traceful.PreservesReachabilityFrom.bind
-  -- . apply TransitionSystem.preservesReachability_step Communication.AuthenticatedConfidential.compromiseParticipantAuthentication.transitionSystem _ (alice)
-  . apply Communication.AuthenticatedConfidential.compromiseParticipantAuthentication.preservesReachability _ (alice)
-  . assumption
-  . assumption
-  intro c tr post tr_inv le
+  reachability_step c Communication.AuthenticatedConfidential.compromiseParticipantAuthentication (alice)
+  rename_i tr _ _ _
 
   -- sendAuthenticatedConfidentialAttacker
   apply Traceful.PreservesReachabilityFrom.bind
@@ -351,8 +278,8 @@ theorem ProtocolRun_preservesReachability
   . assumption
   . unfold receive_message.transitionSystem
     simp
-
   intro j tr post tr_inv le
+
   apply Traceful.PreservesReachabilityFrom.pure
   . grind
   . grind
