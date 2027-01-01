@@ -4,6 +4,8 @@ public import DY.Trace
 public import DY.Bytes
 public import DY.Label.Basic
 public import DY.Actions.PersistentLocalState
+public import DY.Actions.Network
+import all DY.Actions.Network
 import DY.Meta.Step
 
 import all DY.Trace.Invariant
@@ -213,7 +215,8 @@ def messageConfidentialityCompromisedAt
       (tr.at? msg_handle) = some entry
       ∧ entry.receiver = receiver
       ∧ (participantConfidentialityCompromisedAt tr receiver comp_handle
-        ∨ singleMessageConfidentialityCompromisedAt tr receiver entry.confidentiality_nonce comp_handle)
+        ∨ singleMessageConfidentialityCompromisedAt tr receiver entry.confidentiality_nonce comp_handle
+        ∨ entry.from_attacker)
 
 @[grind]
 def messageConfidentialityCompromised
@@ -222,7 +225,8 @@ def messageConfidentialityCompromised
       (tr.at? msg_handle) = some entry
       ∧ entry.receiver = receiver
       ∧ (participantConfidentialityCompromised tr receiver
-        ∨ singleMessageConfidentialityCompromised tr receiver msg_handle)
+        ∨ singleMessageConfidentialityCompromised tr receiver msg_handle
+        ∨ entry.from_attacker)
 
 
 
@@ -509,7 +513,8 @@ theorem messageConfidentialityCompromisedAt_from_ProofTrace
   (msg_at?_x : tr.at? message_handle = some entry)
   (h_at?_x :
     tr.at? comp_handle = some (Compromise.Event.Confidentiality entry.receiver) ∨
-    tr.at? comp_handle = some (Compromise.Event.MessageConfidentiality entry.receiver entry.confidentiality_nonce)
+    tr.at? comp_handle = some (Compromise.Event.MessageConfidentiality entry.receiver entry.confidentiality_nonce) ∨
+    entry.from_attacker
   )
   : messageConfidentialityCompromisedAt tr.erase entry.receiver message_handle comp_handle
   := by
@@ -520,17 +525,19 @@ theorem messageConfidentialityCompromisedAt_from_ProofTrace
       grind
     constructor
     . grind
-    . obtain l | r := h_at?_x
+    . obtain l | r | a := h_at?_x
       . left
         simp[Trace.at?_eq_some_iff] at l
         simp[participantConfidentialityCompromisedAt, Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
         grind
-      . right
+      . right; left
         simp[Trace.at?_eq_some_iff] at r
         simp[singleMessageConfidentialityCompromisedAt, Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
         let ⟨h, r⟩ := r
         exists h
-        done
+      . right; right;
+        grind
+    done
 
 @[grind .]
 public
@@ -606,6 +613,96 @@ theorem authenticationConfidentialMessageSentByAttackerAt_from_ProofTrace
     simp[authenticatedConfidentialMessageSentByAttackerAt]
     simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
     done
+
+
+
+
+@[grind .]
+public
+theorem attackerKnows_of_compromised_then_MessageSentAt
+  [ExecTrace.Def]
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace.Has Compromise.TracePart.Exec]
+  [Trace.BaseAttackerKnows.Def]
+  [Trace.BaseAttackerKnows.Has TracePart.baseAttackerKnows]
+  [Bytes.AttackerKnows.Def]
+    (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (msg_handle comp_handle : Nat) --(h : comp_handle < msg_handle)
+  : messageConfidentialityCompromisedAt (tr.prefix msg_handle) receiver msg_handle comp_handle
+    → authenticatedConfidentialMessageSentAt tr sender receiver bytes msg_handle
+    → bytes.AttackerKnows tr
+  := by
+    intro comp sent
+    simp[messageConfidentialityCompromisedAt] at comp
+    obtain ⟨msg_entry, comp⟩ := comp
+    simp[authenticatedConfidentialMessageSentAt] at sent
+    obtain ⟨conf_nonce, sent⟩ := sent
+    apply Bytes.AttackerKnows.of_base
+    apply Trace.BaseAttackerKnows.intro TracePart.baseAttackerKnows
+    . exact sent
+    . simp[TracePart.baseAttackerKnows]
+      simp[messageConfidentialityCompromised]
+      exists msg_entry
+      refine ⟨?_,?_,?_⟩
+      . simp[Trace.at?, Trace.prefix]
+        -- QUESTION: have False here?
+        grind
+      . grind
+      . grind
+
+-- PROBLEM: cannot argue that compromise implies publication of messages, hence messageSent is required as prerequisite
+@[grind .]
+public
+theorem attackerKnows_of_MessageSentAt_then_compromised
+  [ExecTrace.Def]
+  [ExecTrace.Has TracePart.Exec]
+  [ExecTrace.Has Network.TracePart.Exec]
+  [ExecTrace.Has Compromise.TracePart.Exec]
+  [Trace.BaseAttackerKnows.Def]
+  [Trace.BaseAttackerKnows.Has Network.TracePart.baseAttackerKnows]
+  [Bytes.AttackerKnows.Def]
+    (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (msg_handle comp_handle : Nat) (h : msg_handle < comp_handle)
+  : messageConfidentialityCompromisedAt tr receiver msg_handle comp_handle
+    → authenticatedConfidentialMessageSentAt (tr.prefix comp_handle) sender receiver bytes msg_handle
+    → tr.MessageSent bytes
+    → bytes.AttackerKnows tr
+  := by
+    intro comp sent published
+    simp[authenticatedConfidentialMessageSentAt] at sent
+    simp[messageConfidentialityCompromisedAt] at comp
+    simp[Trace.MessageSent] at published
+    obtain ⟨conf_nonce, sent⟩ := sent
+    obtain ⟨pub_handle, published⟩ := published
+    obtain ⟨msg_entry, comp⟩ := comp
+    apply Trace.attackerKnows_of_messageSentAt tr bytes pub_handle published
+
+-- @[grind .]
+-- public
+-- theorem attackerKnows_of_MessageSentByAttackerAt
+--   [ExecTrace.Def]
+--   [ExecTrace.Has TracePart.Exec]
+--   [ExecTrace.Has Compromise.TracePart.Exec]
+--   [Trace.BaseAttackerKnows.Def]
+--   [Trace.BaseAttackerKnows.Has TracePart.baseAttackerKnows]
+--   [Bytes.AttackerKnows.Def]
+--     (tr : ExecTrace) (sender receiver : Participant) (bytes : Bytes) (msg_handle : Nat) (h : msg_handle < tr.length)
+--   : authenticatedConfidentialMessageSentByAttackerAt tr sender receiver bytes msg_handle
+--     → bytes.AttackerKnows tr
+--   := by
+--     intro sent
+--     simp[authenticatedConfidentialMessageSentByAttackerAt] at sent
+--     obtain ⟨conf_nonce, sent⟩ := sent
+--
+--     apply Bytes.AttackerKnows.of_base
+--     apply Trace.BaseAttackerKnows.intro TracePart.baseAttackerKnows
+--     . exact sent
+--     . simp[TracePart.baseAttackerKnows, messageConfidentialityCompromised]
+--       exists { payload := bytes, sender := sender, receiver := receiver, confidentiality_nonce := conf_nonce, from_attacker := true }
+--       refine ⟨?_,?_,?_⟩
+--       . simp[Trace.at?, Trace.prefix]
+--         -- QUESTION: have False too, but is not accepted here
+--         sorry
+--       . grind
+--       . grind
 
 
 end Proof
