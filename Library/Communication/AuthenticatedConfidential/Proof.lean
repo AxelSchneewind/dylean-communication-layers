@@ -619,7 +619,7 @@ theorem sendAuthenticatedConfidential.proof
 end
 
 variable
-  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [ExecTrace.Def] [ProofTrace.Def]
   [Bytes.Invariants.Def] [Bytes.Invariants.Lawful]
   [CommunicationInvariants]
   [ExecTrace.Has TracePart.Exec]
@@ -627,6 +627,8 @@ variable
 
 @[expose]
 def receiveAuthenticatedConfidential.post
+  -- explicitly add Bytes.Invariants.Lawful for monotonicity because .mono needs it
+  [Bytes.Invariants.Lawful]
   (sender receiver : Participant)
   (handle: Nat)
   (msg : Bytes) (tr:ProofTrace)
@@ -641,17 +643,6 @@ def receiveAuthenticatedConfidential.post
       )
       )
 
-      -- ) ∧ (
-      --    ¬ authenticatedConfidentialMessageSentByAttackerAt tr.erase sender receiver msg handle →
-      -- (
-      --   → CommunicationInvariants.authenticated tr sender receiver msg
-      -- ) ∧
-      -- (¬ msg.Publishable tr
-      --   → ¬ messageConfidentialityCompromised tr.erase receiver handle
-      --   → CommunicationInvariants.confidential tr sender receiver msg
-      -- ) ∨ (
-
-omit [Trace.Invariant.Def] in
 @[grind_mono→]
 theorem receiveAuthenticatedConfidential.post.mono
   (sender receiver : Participant) (handle: Nat) (msg : Bytes) (tr1 tr2 : ProofTrace) :
@@ -661,8 +652,17 @@ theorem receiveAuthenticatedConfidential.post.mono
 := by
   unfold post
   intro le first
-  grind[grind_mono]
+  obtain ⟨ _, valid | from_attacker ⟩ := first
+  . refine ⟨ ?_, ?_⟩
+    . grind[Bytes.Invariant.mono_fast]
+    . left
+      grind[CommunicationInvariants.authenticated_mono, CommunicationInvariants.confidential_mono]
+  . refine ⟨ ?_, ?_⟩
+    . grind[Bytes.Invariant.mono_fast]
+    . right
+      grind
 
+variable [Trace.Invariant.Def]
 
 @[instance]
 theorem receiveAuthenticatedConfidential.proof
@@ -776,9 +776,9 @@ theorem receiveAuthenticatedConfidentialAttacker.proof
   obtain valid | from_attacker := entry_inv
   . left
     refine ⟨?_,?_,?_,?_⟩
-    grind[AuthenticatedConfidential.TracePart.Exec]
-    . sorry
-    . sorry
+    . grind[AuthenticatedConfidential.TracePart.Exec]
+    . grind[CommunicationInvariants.authenticated_mono]
+    . grind[CommunicationInvariants.confidential_mono]
     . grind
   . right
     grind[AuthenticatedConfidential.TracePart.Exec]

@@ -85,35 +85,14 @@ theorem FromAttacker_implies_ParticipantAuthenticationCompromised_from_Invariant
   (entry.from_attacker → participantAuthenticationCompromised tr.erase entry.sender)
   := by simp[Trace.Invariant.Part.Invariant] at h_inv; grind
 
-theorem authenticationCompromised_from_SentByAttacker
-  [Trace.Invariant.Def]
-  [ProofTrace.Has TracePart.Proof]
-  (tr: ProofTrace) (entry : TracePart.Proof)
-  (h_inv : Trace.Invariant tr)
-  (h_le: handle < tr.length)
-  (h: authenticatedConfidentialMessageSentByAttackerAt tr.erase sender receiver msg handle):
-  participantAuthenticationCompromised (tr.erase.prefix handle) sender
-  := by
-    simp[authenticatedConfidentialMessageSentByAttackerAt] at h
-    obtain ⟨confidentiality_nonce, h⟩ := h
-    let entry : TracePart.Exec := (tr.erase.at? handle).get (by grind)
-    let pentry : TracePart.Proof := (tr.at? handle).get (by grind[Trace.at?_erase_eq_none])
-
-    -- TODO: check if at?_erase_eq_some can be used in other places too
-    have erase : ProofTrace.Part.erase pentry = entry := by grind[Trace.at?_erase_eq_some]
-    simp[ProofTrace.Part.erase] at erase
-
-    -- entry invariant
-    have invariant_at := Trace.invariant_at tr handle (by grind) (by grind)
-    have : Trace.Invariant.Part.Invariant (tr.prefix handle) pentry := by
-      apply Trace.invariant_at? tr handle h_inv (by grind)
-    simp[Trace.Invariant.Part.Invariant] at this
-    grind
-
+omit
+  [ExecTrace.Def] [ExecTrace has% Compromise]
+  [ExecTrace.Has TracePart.Exec]
+  [ProofTrace.Def] [Bytes.Invariants.Def]
+  [CommunicationInvariants]
 
 public
 instance
-  [ExecTrace.Def] [ProofTrace.Def]
   : Trace.Invariant.Part Compromise.TracePart.Proof
 where
   Invariant _tr _entry := True
@@ -138,7 +117,6 @@ theorem entryInv_of_MessageSentAt
   [ExecTrace.Has TracePart.Exec]
   [ProofTrace.Has TracePart.Proof]
   [ExecTrace.Has Compromise.TracePart.Exec]
-  [ProofTrace.Has Compromise.TracePart.Proof]
   [Trace.Invariant.Part TracePart.Proof]
   [Trace.Invariant.Has TracePart.Proof]
   (sender receiver: Participant) (payload : Bytes)
@@ -146,6 +124,23 @@ theorem entryInv_of_MessageSentAt
   (tr: ProofTrace)
   (h_inv: tr.Invariant)
   (h_sent: authenticatedConfidentialMessageSentAt tr.erase sender receiver payload i)
+  :
+  let entry := (((tr.at? i) : Option TracePart.Exec).get (by grind[Trace.at?_erase_eq_none]));
+  Trace.Invariant.Part.Invariant (tr.prefix i) entry
+:= by apply Trace.invariant_at? tr i (by grind); grind[authenticatedConfidentialMessageSentAt]
+
+public
+theorem entryInv_of_MessageSentByAttackerAt
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [ExecTrace.Has TracePart.Exec]
+  [ProofTrace.Has TracePart.Proof]
+  [Trace.Invariant.Part TracePart.Proof]
+  [Trace.Invariant.Has TracePart.Proof]
+  (sender receiver: Participant) (payload : Bytes)
+  (i: Nat)
+  (tr: ProofTrace)
+  (h_inv: tr.Invariant)
+  (h_sent: authenticatedConfidentialMessageSentByAttackerAt tr.erase sender receiver payload i)
   :
   let entry := (((tr.at? i) : Option TracePart.Exec).get (by grind[Trace.at?_erase_eq_none]));
   Trace.Invariant.Part.Invariant (tr.prefix i) entry
@@ -159,8 +154,6 @@ public
 theorem entryInv_of_participantConfidentialityCompromisedAt
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
   [ExecTrace.Has TracePart.Exec]
-  [ProofTrace.Has TracePart.Proof]
-  [ExecTrace.Has Compromise.TracePart.Exec]
   [ProofTrace.Has Compromise.TracePart.Proof]
   [Trace.Invariant.Part TracePart.Proof]
   [Trace.Invariant.Has TracePart.Proof]
@@ -175,5 +168,33 @@ theorem entryInv_of_participantConfidentialityCompromisedAt
 := by apply Trace.invariant_at? tr i (by grind); grind[participantConfidentialityCompromisedAt]
 
 end Compromise
+
+
+
+
+
+
+theorem authenticationCompromised_from_SentByAttackerAt
+  [ExecTrace.Def] [ExecTrace has% Compromise] [ExecTrace.Has TracePart.Exec]
+  [ProofTrace.Def] [ProofTrace.Has TracePart.Proof]
+  [Trace.Invariant.Def] [Bytes.Invariants.Def] [CommunicationInvariants]
+  [Trace.Invariant.Has TracePart.Proof]
+  (sender receiver : Participant) (msg: Bytes) (msg_handle : Nat)
+  (tr: ProofTrace) :
+  Trace.Invariant tr →
+  authenticatedConfidentialMessageSentByAttackerAt tr.erase sender receiver msg msg_handle →
+  participantAuthenticationCompromised (tr.erase.prefix msg_handle) sender
+  := by
+    intro tr_inv sent
+    have := entryInv_of_MessageSentByAttackerAt sender receiver msg msg_handle tr (by grind) sent
+    simp[Trace.Invariant.Part.Invariant] at this
+    grind
+
+
+
+
+
+
+
 
 end theorems

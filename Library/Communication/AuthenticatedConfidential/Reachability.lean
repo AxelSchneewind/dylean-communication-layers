@@ -155,19 +155,9 @@ theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
     := by
       cases h:entry.from_attacker
       . left
-        exists entry.confidentiality_nonce
-        rw[←h]
-        -- grind should use this by itself?
-        have : entry = {sender:=entry.sender, receiver:=entry.receiver, payload:=entry.payload, confidentiality_nonce:=entry.confidentiality_nonce, from_attacker:=false} := by
-          apply TracePart.Exec.Eq'; repeat grind
-        grind
+        grind[TracePart.Exec]
       . right
-        exists entry.confidentiality_nonce
-        rw[←h]
-        -- grind should use this by itself?
-        have : entry = {sender:=entry.sender, receiver:=entry.receiver, payload:=entry.payload, confidentiality_nonce:=entry.confidentiality_nonce, from_attacker:=true} := by
-          apply TracePart.Exec.Eq'; repeat grind
-        grind
+        grind[TracePart.Exec]
 
     apply Traceful.PreservesReachabilityFrom.bind
     . apply guard_preservesReachability
