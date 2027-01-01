@@ -219,7 +219,7 @@ theorem receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
   simp[receiveAuthenticatedConfidential.post] at post
   obtain ⟨ inv, honest | from_attacker ⟩ := post
   . -- normal send function
-    simp[CommunicationInvariants.confidential, CommunicationInvariants.authenticated] at valid
+    simp[CommunicationInvariants.confidential, CommunicationInvariants.authenticated] at honest
     constructor
     . grind
     . left
