@@ -706,3 +706,53 @@ theorem attackerKnows_of_MessageSentAt_then_compromised
 
 
 end Proof
+
+
+
+public section
+
+omit [Bytes.Def] in
+theorem entry_at_implies_erase_entry_at_generic
+  (ExecT : Type)
+  [ExecTrace.Def] [ExecTrace.Has ExecT] [ProofTrace.Def]
+  [inst : ProofTrace.Part ExecT ExecT]
+  [ExecEntryAssociatedWithProofEntry ExecT ExecT]
+  [ProofTrace.Has ExecT]
+  (h : inst = ProofTrace.Part.default ExecT)
+  (tr : ProofTrace) (x:Nat) (entry: ExecT)
+  (h_at?_x : tr.at? x = some entry)
+  : tr.erase.at? x = some entry
+  := by
+    simp[Trace.at?_eq_some_iff] at h_at?_x
+    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff]
+    grind[ProofTrace.Part.erase]
+
+@[grind .]
+theorem entry_at_implies_erase_entry_at
+  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ProofTrace.Def] [ProofTrace.Has TracePart.Exec]
+  (tr : ProofTrace) (x:Nat) (entry: TracePart.Proof) (h_at?_x : tr.at? x = some entry) : tr.erase.at? x = some entry
+  := by
+    apply entry_at_implies_erase_entry_at_generic (ExecT:=TracePart.Exec) (inst:=ProofTrace.Part.default TracePart.Exec) (by grind)
+    grind
+
+omit [Bytes.Def] in
+@[grind .]
+theorem Compromise.entry_at_implies_erase_entry_at
+  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ProofTrace.Def] [ProofTrace.Has TracePart.Exec]
+  (tr : ProofTrace) (x:Nat) (entry: TracePart.Proof) (h_at?_x : tr.at? x = some entry) : tr.erase.at? x = some entry
+  := by
+    apply entry_at_implies_erase_entry_at_generic (ExecT:=TracePart.Exec) (inst:=ProofTrace.Part.default TracePart.Exec) (by grind)
+    grind[ProofTrace.Part.erase]
+
+@[grind .]
+theorem erase_entry_at_implies_entry_at
+  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ProofTrace.Def]
+  [ProofTrace.Has TracePart.Exec]
+  (tr : ProofTrace) (x:Nat) (entry: TracePart.Exec)
+  (h_at?_x : tr.erase.at? x = some entry)
+  : tr.at? x = some entry := by
+    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase] at h_at?_x
+    simp[Trace.at?_eq_some_iff]
+    grind
+
+end

@@ -96,11 +96,6 @@ theorem compromiseParticipantAuthentication.proof
     trivial
   unfold participantAuthenticationCompromised participantAuthenticationCompromisedAt
   have h_at?_x : tr.at? x = some entry := by assumption
-  -- TODO: make this a reusable theorem? (also needed for receiveAuthenticatedConfidential)
-  have h_at_erase?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some_iff] at h_at?_x
-    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
-    grind
   grind
 
 
@@ -138,50 +133,6 @@ theorem publishCompromisedMessages.loopInv_le
   rw[loopInv]
   rw[loopInv] at inv_pre
   grind [participantConfidentialityCompromised.mono, publishCompromisedMessages.loopInv]
-
-omit [Bytes.Def] in
-theorem entry_at_implies_erase_entry_at_generic
-  (ExecT : Type)
-  [ExecTrace.Def] [ExecTrace.Has ExecT] [ProofTrace.Def]
-  [inst : ProofTrace.Part ExecT ExecT]
-  [ExecEntryAssociatedWithProofEntry ExecT ExecT]
-  [ProofTrace.Has ExecT]
-  (h : inst = ProofTrace.Part.default ExecT)
-  (tr : ProofTrace) (x:Nat) (entry: ExecT)
-  (h_at?_x : tr.at? x = some entry)
-  : tr.erase.at? x = some entry
-  := by
-    simp[Trace.at?_eq_some_iff] at h_at?_x
-    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff]
-    grind[ProofTrace.Part.erase]
-
-@[grind .]
-theorem entry_at_implies_erase_entry_at
-  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ProofTrace.Def] [ProofTrace.Has TracePart.Exec]
-  (tr : ProofTrace) (x:Nat) (entry: TracePart.Proof) (h_at?_x : tr.at? x = some entry) : tr.erase.at? x = some entry
-  := by
-    apply entry_at_implies_erase_entry_at_generic (ExecT:=TracePart.Exec) (inst:=ProofTrace.Part.default TracePart.Exec) (by grind)
-    grind
-
-omit [Bytes.Def] in
-@[grind .]
-theorem Compromise.entry_at_implies_erase_entry_at
-  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ProofTrace.Def] [ProofTrace.Has TracePart.Exec]
-  (tr : ProofTrace) (x:Nat) (entry: TracePart.Proof) (h_at?_x : tr.at? x = some entry) : tr.erase.at? x = some entry
-  := by
-    apply entry_at_implies_erase_entry_at_generic (ExecT:=TracePart.Exec) (inst:=ProofTrace.Part.default TracePart.Exec) (by grind)
-    grind[ProofTrace.Part.erase]
-
-@[grind .]
-theorem erase_entry_at_implies_entry_at
-  [ExecTrace.Def] [ExecTrace.Has TracePart.Exec] [ProofTrace.Def]
-  [ProofTrace.Has TracePart.Exec]
-  (tr : ProofTrace) (x:Nat) (entry: TracePart.Exec)
-  (h_at?_x : tr.erase.at? x = some entry)
-  : tr.at? x = some entry := by
-    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase] at h_at?_x
-    simp[Trace.at?_eq_some_iff]
-    grind
 
 
 @[instance]
@@ -482,12 +433,6 @@ theorem compromiseParticipantConfidentiality.proof
 
   unfold participantConfidentialityCompromised participantConfidentialityCompromisedAt
   have h_at?_r : tr.at? r = some (Compromise.Event.Confidentiality participant) := by assumption
-  -- TODO: make this a reusable theorem? (also needed for receiveAuthenticatedConfidential)
-  have h_at_erase?_x : tr.erase.at? r = some (Compromise.Event.Confidentiality participant) := by
-    simp[Trace.at?_eq_some_iff] at h_at?_r
-    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
-    grind
-
   grind
 
 
@@ -610,11 +555,6 @@ theorem sendAuthenticatedConfidential.proof
     . grind [Label.canFlow_trans, CommunicationLabel_canflow_CommunicationLabelInflight]
   unfold authenticatedConfidentialMessageSentAt
   have h_at?_x : tr.at? x = some entry := by assumption
-  -- TODO: make this a reusable theorem? (also needed for receiveAuthenticatedConfidential)
-  have h_at_erase?_x : tr.erase.at? x = some entry := by
-    simp[Trace.at?_eq_some_iff] at h_at?_x
-    simp[Trace.at?_eq_some_iff, Trace.at_erase, ProofTrace.Entry.erase_eq_inj_iff, ProofTrace.Part.erase]
-    grind
   grind
 end
 
