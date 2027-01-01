@@ -126,6 +126,9 @@ theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
   (sender receiver : Participant) (handle comp_handle: Nat)
   : (receiveAuthenticatedConfidentialAttacker sender receiver handle comp_handle).PreservesReachability config
     (fun _tr => True) -- participantConfidentialityCompromisedAt tr receiver comp_handle ∧ comp_handle.succ < tr.length)
+
+    -- PROBLEM: we could only show that the message is publishable for any proof trace.
+    -- AttackerKnows would require reference to the Network messages that publish it
     (fun _bytes _tr => True) -- bytes.AttackerKnows tr
   := by
     dsimp only [receiveAuthenticatedConfidentialAttacker, Traceful.PreservesReachability]
