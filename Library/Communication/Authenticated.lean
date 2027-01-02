@@ -1,8 +1,5 @@
 module
 
-public import DY.Trace
-public import DY.Bytes
-public import DY.Bytes.AttackerKnowledge
 public import DY.Actions.PersistentLocalState
 import DY.Meta.Step
 
@@ -12,6 +9,7 @@ public import DyleanExtensions.Trace.Basic
 public import DyleanExtensions.Trace.Reachability
 public import DyleanExtensions.Manipulation
 public import DyleanExtensions.Actions.ProtocolEvent
+public import DyleanExtensions.Bytes.AttackerKnowledge
 
 namespace DY.Communication.Authenticated
 

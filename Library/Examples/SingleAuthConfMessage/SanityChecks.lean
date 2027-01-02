@@ -10,7 +10,7 @@ import all Library.Communication.AuthenticatedConfidential
 
 import all DY.Actions.Network
 import all DyleanExtensions.Actions.ProtocolEvent
-import all DY.Bytes.AttackerKnowledge
+import all DyleanExtensions.Bytes.AttackerKnowledge
 
 -- for formatting
 public meta import Library.Examples.SingleAuthConfMessage.Printing

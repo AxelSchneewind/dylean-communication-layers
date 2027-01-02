@@ -10,7 +10,7 @@ public meta import Library.Examples.SingleAuthMessage.Instance
 public meta import Library.Examples.SingleAuthMessage.Printing
 import Library.Examples.SingleAuthMessage.Printing
 
-import all DY.Trace.BaseAttackerKnowledge
+import all DyleanExtensions.Trace.BaseAttackerKnowledge
 
 public import Library.Communication
 

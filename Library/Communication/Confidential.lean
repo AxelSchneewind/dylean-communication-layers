@@ -6,7 +6,7 @@ public import DY.Label.Basic
 public import DY.Actions.PersistentLocalState
 import DY.Meta.Step
 
-import all DY.Trace.BaseAttackerKnowledge
+import all DyleanExtensions.Trace.BaseAttackerKnowledge
 import all DY.Trace.Invariant
 import all DY.Trace.Manipulation
 import all DY.Actions.ProtocolEvent
