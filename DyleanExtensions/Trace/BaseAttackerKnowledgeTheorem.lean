@@ -1,12 +1,14 @@
+-- Drop-in replacement for DY.Trace.BaseAttackerKnowledgeTheorem
 module
+
 
 public import DY.Bytes.Basic
 public import DY.Bytes.Invariants
 public import DY.Trace.Basic
 public import DY.Trace.Invariant
-public import DyleanExtensions.Trace.BaseAttackerKnowledge
+public import DY.Trace.BaseAttackerKnowledge
 import all DY.Trace.Invariant
-import all DyleanExtensions.Trace.BaseAttackerKnowledge
+import all DY.Trace.BaseAttackerKnowledge
 public meta import DY.Meta.CombineMacro
 
 namespace DY
