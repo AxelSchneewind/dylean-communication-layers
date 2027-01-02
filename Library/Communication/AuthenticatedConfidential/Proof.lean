@@ -9,7 +9,7 @@ import all Library.Communication.AuthenticatedConfidential.Invariants
 public import Library.Communication.AuthenticatedConfidential.Api
 import all Library.Communication.AuthenticatedConfidential.Api
 
-public import DyleanExtensions.Bytes.Invariants
+public import DY.Bytes.Invariants
 
 public meta import DY.Meta.Step.Init
 
