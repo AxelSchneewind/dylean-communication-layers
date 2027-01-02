@@ -265,7 +265,7 @@ theorem ProtocolRun_properties:
         . -- run failed: would impliy reachability is false
           sorry
         let ⟨msg1, msg2⟩ := res.fst.get (by grind)
-        let entry : Communication.AuthenticatedConfidential.TracePart.Exec := { sender:=alice, receiver:=bob, payload:=msg2, confidentiality_nonce:=11, from_attacker:=false }
+        let entry : Communication.AuthenticatedConfidential.TracePart.Exec := { sender:=alice, receiver:=bob, payload:=msg2, info:={confidentiality_nonce:=11, from_attacker:=false} }
         exists entry
         refine ⟨?_,?_,?_⟩
         . -- native_decide

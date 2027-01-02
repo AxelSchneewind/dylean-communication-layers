@@ -53,26 +53,26 @@ instance
 where
   Invariant tr entry :=
     -- sent by attacker or :
-    ( ¬ entry.from_attacker ∧
+    ( ¬ entry.info.from_attacker ∧
       (
         CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload
       ∧ CommunicationInvariants.confidential tr entry.sender entry.receiver entry.payload
       ∧ (entry.payload.KnowableBy (CommunicationLabel entry.receiver) tr)
       )
     )
-    ∨ ( entry.from_attacker ∧
+    ∨ ( entry.info.from_attacker ∧
       participantAuthenticationCompromised tr.erase entry.sender ∧
       entry.payload.Publishable tr
     )
 
 theorem FromAttacker_or_Authenticated_from_Invariant (tr: ProofTrace) (entry : TracePart.Proof)
   (h_inv : Trace.Invariant.Part.Invariant tr entry) :
-  (entry.from_attacker ∨ CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload)
+  (entry.info.from_attacker ∨ CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload)
   := by simp[Trace.Invariant.Part.Invariant] at h_inv; grind
 
 theorem FromAttacker_implies_ParticipantAuthenticationCompromised_from_Invariant (tr: ProofTrace) (entry : TracePart.Proof)
   (h_inv : Trace.Invariant.Part.Invariant tr entry) :
-  (entry.from_attacker → participantAuthenticationCompromised tr.erase entry.sender)
+  (entry.info.from_attacker → participantAuthenticationCompromised tr.erase entry.sender)
   := by simp[Trace.Invariant.Part.Invariant] at h_inv; grind
 
 omit

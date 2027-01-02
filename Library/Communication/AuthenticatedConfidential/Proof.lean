@@ -498,7 +498,7 @@ theorem sendAuthenticatedConfidentialAttacker.proof
   -- getTimestamp
   step
   -- appendEntry
-  let entry : TracePart.Exec := ({sender, receiver, payload:=msg, confidentiality_nonce, from_attacker:=true}:TracePart.Exec)
+  let entry : TracePart.Exec := ({sender, receiver, payload:=msg, info:={confidentiality_nonce, from_attacker:=true}}:TracePart.Exec)
   step with ⟨ fun _ => entry ⟩ by
     intro _
     simp_all[getEntryExtended.post, ProofTrace.Part.erase]
@@ -578,7 +578,7 @@ theorem sendAuthenticatedConfidential.proof
   step
 
   -- appendEntry
-  let entry : TracePart.Exec := {sender, receiver, payload:=msg, confidentiality_nonce, from_attacker:=false}
+  let entry : TracePart.Exec := {sender, receiver, payload:=msg, info:={confidentiality_nonce, from_attacker:=false}}
   step with ⟨ fun _ => entry ⟩ by
     simp_all [ProofTrace.Part.erase, Trace.Invariant.Part.Invariant]
     refine ⟨?_,?_,?_,?_⟩
@@ -680,10 +680,10 @@ theorem receiveAuthenticatedConfidential.proof
     refine ⟨ ?_, ?_, ?_, ?_⟩
     . -- proves sentAt from entry_at_handle and equalities
       simp[authenticatedConfidentialMessageSentAt]
-      exists entry.confidentiality_nonce
+      exists entry.info.confidentiality_nonce
       subst sender receiver
       subst x
-      have : entry.from_attacker = false := by grind
+      have : entry.info.from_attacker = false := by grind
       rw[←this]
       assumption
     . grind[grind_mono]
@@ -693,10 +693,10 @@ theorem receiveAuthenticatedConfidential.proof
     -- proves sentByAttackerAt from entry_at_handle and equalities
     simp[authenticatedConfidentialMessageSentByAttackerAt]
     constructor
-    exists entry.confidentiality_nonce
+    exists entry.info.confidentiality_nonce
     subst sender receiver
     subst x
-    have : entry.from_attacker = true := by grind
+    have : entry.info.from_attacker = true := by grind
     rw[←this]
     assumption
     grind
@@ -749,12 +749,12 @@ theorem receiveAuthenticatedConfidentialAttacker.proof
   obtain honest | from_attacker := entry_inv
   . left
     refine ⟨?_,?_,?_,?_⟩
-    . grind[AuthenticatedConfidential.TracePart.Exec]
+    . grind[AuthenticatedConfidential.TracePart.Exec, AuthenticatedConfidential.TransferInfo]
     . grind[CommunicationInvariants.authenticated_mono]
     . grind[CommunicationInvariants.confidential_mono]
     . grind
   . right
-    grind[AuthenticatedConfidential.TracePart.Exec]
+    grind[AuthenticatedConfidential.TracePart.Exec, AuthenticatedConfidential.TransferInfo]
 
 
 end Proof

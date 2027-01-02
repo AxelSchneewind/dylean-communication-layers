@@ -157,11 +157,11 @@ theorem receiveAuthenticatedConfidentialAttacker.preservesReachability
       authenticatedConfidentialMessageSentAt tr entry.sender entry.receiver entry.payload handle ∨
       authenticatedConfidentialMessageSentByAttackerAt tr entry.sender entry.receiver entry.payload handle
     := by
-      cases h:entry.from_attacker
+      cases h:entry.info.from_attacker
       . left
-        grind[TracePart.Exec]
+        grind[TracePart.Exec, TransferInfo]
       . right
-        grind[TracePart.Exec]
+        grind[TracePart.Exec, TransferInfo]
 
     apply Traceful.PreservesReachabilityFrom.bind
     . apply guard_preservesReachability
