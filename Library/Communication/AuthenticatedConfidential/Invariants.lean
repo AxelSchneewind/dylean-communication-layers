@@ -57,7 +57,8 @@ where
       (
         CommunicationInvariants.authenticated tr entry.sender entry.receiver entry.payload
       ∧ CommunicationInvariants.confidential tr entry.sender entry.receiver entry.payload
-      ∧ (entry.payload.KnowableBy (CommunicationLabel entry.receiver) tr)
+      -- TODO: check if we can even restrict this to inflight label
+      ∧ (entry.payload.KnowableBy (CommunicationLabel entry.sender entry.receiver entry.payload) tr)
       )
     )
     ∨ ( entry.info.from_attacker ∧

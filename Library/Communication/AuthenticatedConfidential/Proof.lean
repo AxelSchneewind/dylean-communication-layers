@@ -46,18 +46,18 @@ where
     unfold Bytes.Publishable
     constructor
     . grind
-    . unfold Label.CanFlow
-      intro tr h_le _
-      subst b
-      simp at AttackerKnows
-      have : (CommunicationLabelInflight entry.receiver trBefore.length).IsCorrupt tr := by
-        simp[CommunicationLabelInflight]
-        grind[messageConfidentialityCompromised.mono]
-      obtain honest | from_attacker := invBefore
-      . grind
-      . have : (entry.payload.label trBefore).CanFlow (CommunicationLabelInflight entry.receiver trBefore.length) tr := by grind
-        grind[Label.CanFlow]
-      done
+    unfold Label.CanFlow
+    intro tr h_le corrupt
+    subst b
+    simp at AttackerKnows
+    obtain honest | from_attacker := invBefore
+    . have : (CommunicationLabelInflight entry.sender entry.receiver entry.payload entry.info.confidentiality_nonce).IsCorrupt trBefore.erase := by
+        grind[CommunicationLabelInflight]
+      have : (CommunicationLabel entry.sender entry.receiver entry.payload).IsCorrupt trBefore.erase := by
+        grind[CommunicationLabel]
+      grind[Label.CanFlow]
+    . grind[Label.CanFlow]
+    done
 
 instance Compromise.baseAttackerKnowledgeTheorem
   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
@@ -94,11 +94,7 @@ theorem compromiseParticipantAuthentication.proof
   step with ⟨ fun _ => entry ⟩ by
     simp[Trace.Invariant.Part.Invariant, ProofTrace.Part.erase]
     trivial
-  unfold participantAuthenticationCompromised participantAuthenticationCompromisedAt
-  have h_at?_x : tr.at? x = some entry := by assumption
-  grind
-
-
+  grind[participantAuthenticationCompromised]
 
 
 
@@ -163,34 +159,44 @@ theorem tryPublishMessage_ParticipantCompromised.proof
 
   split
   . split
-    . rename_i entry getEntry_post h
+    . rename_i entry getEntry_post entry_receiver
+      subst participant
       simp at getEntry_post
       obtain ⟨msg_proof_entry, entry_eq_proof_entry, proof_entry_inv, proof_entry_at⟩ := getEntry_post
       mark_non_monotone proof_entry_inv
       step by
         simp[Bytes.Publishable]
         simp[Trace.Invariant.Part.Invariant] at proof_entry_inv
+
         have : msg_proof_entry.payload = entry.payload := by
-          rw[entry_eq_proof_entry]
-          simp[ProofTrace.Part.erase]
-          done
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
+        have : msg_proof_entry.sender = entry.sender := by
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
         have : msg_proof_entry.receiver = entry.receiver := by
-          rw[entry_eq_proof_entry]
-          simp[ProofTrace.Part.erase]
-          done
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
+        have : msg_proof_entry.info = entry.info := by
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
 
         constructor
         . grind
-        . obtain honest | from_attacker := proof_entry_inv <;>
-          . have : (CommunicationLabelInflight participant msg_handle).IsCorrupt tr.erase := by
-              simp[CommunicationLabelInflight]
-              refine ⟨msg_proof_entry, ?_⟩
-              grind
-            have : (CommunicationLabel participant).IsCorrupt tr.erase := by
-              simp[CommunicationLabel]
-              refine ⟨msg_handle, ?_⟩
-              grind
+        . obtain honest | from_attacker := proof_entry_inv
+          . have : entry.info = {confidentiality_nonce:=entry.info.confidentiality_nonce, from_attacker:=false} := by
+              have : false = entry.info.from_attacker := by grind
+              rw[this]
+              done
+
+            have : authenticatedConfidentialMessageSentWithAt tr.erase entry.sender entry.receiver entry.payload entry.info msg_handle := by
+              grind[authenticatedConfidentialMessageSentWithAt, TracePart.Exec]
+            have il_corrupt : (CommunicationLabelInflight entry.sender entry.receiver entry.payload entry.info.confidentiality_nonce).IsCorrupt tr.erase := by
+              apply CommunicationLabelInflight_isCorrupt_from_participantCompromise
+              . grind[authenticatedConfidentialMessageSentWith]
+              . grind
+            have l_corrupt : (CommunicationLabel entry.sender entry.receiver entry.payload).IsCorrupt tr.erase := by
+              apply CommunicationLabel_canflow_CommunicationLabelInflight entry.sender entry.receiver entry.payload entry.info.confidentiality_nonce tr.erase
+              . grind
+              . assumption
             grind[Bytes.KnowableBy, Label.CanFlow]
+          . grind
 
       step
       trivial
@@ -220,10 +226,10 @@ theorem tryPublishMessage_SingleMessageCompromised.proof
   [Trace.Invariant.Has Compromise.TracePart.Proof]
   [Trace.Invariant.Has Network.TracePart.Proof]
   [Trace.BaseAttackerKnows.Def] [Bytes.AttackerKnows.Def]
-  (participant : Participant) (msg_handle: Nat)
+  (participant : Participant) (confidentiality_nonce : Nat) (msg_handle: Nat)
   : HoareTriple
-    (tryPublishMessage_SingleMessageCompromised participant msg_handle)
-    (fun tr => singleMessageConfidentialityCompromised tr.erase participant msg_handle)
+    (tryPublishMessage_SingleMessageCompromised participant confidentiality_nonce msg_handle)
+    (fun tr => singleMessageConfidentialityCompromised tr.erase participant confidentiality_nonce)
     (fun _i _tr => True)
 := by
   unfold tryPublishMessage_SingleMessageCompromised
@@ -241,27 +247,39 @@ theorem tryPublishMessage_SingleMessageCompromised.proof
     . step by
         simp[Bytes.Publishable]
         simp[Trace.Invariant.Part.Invariant] at proof_entry_inv
+
         have : msg_proof_entry.payload = entry.payload := by
-          rw[entry_eq_proof_entry]
-          simp[ProofTrace.Part.erase]
-          done
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
+        have : msg_proof_entry.sender = entry.sender := by
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
         have : msg_proof_entry.receiver = entry.receiver := by
-          rw[entry_eq_proof_entry]
-          simp[ProofTrace.Part.erase]
-          done
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
+        have : msg_proof_entry.info = entry.info := by
+          rw[entry_eq_proof_entry]; simp[ProofTrace.Part.erase]
 
         constructor
         . grind
-        . obtain honest | from_attacker := proof_entry_inv <;>
-          . have : (CommunicationLabelInflight participant msg_handle).IsCorrupt tr.erase := by
-              simp[CommunicationLabelInflight]
-              refine ⟨msg_proof_entry, ?_⟩
-              grind
-            have : (CommunicationLabel participant).IsCorrupt tr.erase := by
-              simp[CommunicationLabel]
-              refine ⟨msg_handle, ?_⟩
-              grind
+        . obtain honest | from_attacker := proof_entry_inv
+          . have : entry.info = {confidentiality_nonce:=confidentiality_nonce, from_attacker:=false} := by
+              have : false = entry.info.from_attacker := by grind
+              rw[this]
+              have : confidentiality_nonce = entry.info.confidentiality_nonce := by grind
+              rw[this]
+              done
+
+            have : authenticatedConfidentialMessageSentWithAt tr.erase entry.sender entry.receiver entry.payload entry.info msg_handle := by
+              grind[authenticatedConfidentialMessageSentWithAt, TracePart.Exec]
+
+            have il_corrupt : (CommunicationLabelInflight entry.sender entry.receiver entry.payload entry.info.confidentiality_nonce).IsCorrupt tr.erase := by
+              apply CommunicationLabelInflight_isCorrupt_from_nonceCompromise
+              . grind[authenticatedConfidentialMessageSentWith]
+              . grind
+            have l_corrupt : (CommunicationLabel entry.sender entry.receiver entry.payload).IsCorrupt tr.erase := by
+              apply CommunicationLabel_canflow_CommunicationLabelInflight entry.sender entry.receiver entry.payload entry.info.confidentiality_nonce tr.erase
+              . grind
+              . assumption
             grind[Bytes.KnowableBy, Label.CanFlow]
+          . grind
       step
       trivial
 
@@ -329,23 +347,18 @@ theorem tryPublishCompromisedMessage.proof
     trivial
 
   . -- Event.MessageConfidentiality
-    split
-    . rename_i participant comp_message_handle getEntry_post handles_eq
-      have : singleMessageConfidentialityCompromisedAt tr.erase participant comp_message_handle comp_handle := by
+    rename_i participant nonce getEntry_post
+    step by
+      have : singleMessageConfidentialityCompromisedAt tr.erase participant nonce comp_handle := by
         dsimp only[getEntryExtended.post] at *
         obtain ⟨comp_proof_entry, entry_eq, _⟩ := getEntry_post
-        have : comp_proof_entry = Compromise.Event.MessageConfidentiality participant comp_message_handle := by
+        have : comp_proof_entry = Compromise.Event.MessageConfidentiality participant nonce := by
           simp [ProofTrace.Part.erase] at entry_eq
           grind
-        simp[singleMessageConfidentialityCompromisedAt]
-        grind
-        done
+        grind[singleMessageConfidentialityCompromisedAt]
+      grind[singleMessageConfidentialityCompromised]
 
-      step by grind[singleMessageConfidentialityCompromised]
-
-      trivial
-    . step
-      trivial
+    trivial
   done
 
 
@@ -429,7 +442,7 @@ theorem compromiseParticipantConfidentiality.proof
   -- pure
   step
 
-  grind
+  grind[participantConfidentialityCompromised]
 
 @[instance]
 theorem compromiseMessageConfidentiality.proof
@@ -465,7 +478,7 @@ theorem compromiseMessageConfidentiality.proof
   -- pure
   step
 
-  grind
+  grind[singleMessageConfidentialityCompromisedAt]
 
 
 
@@ -533,7 +546,7 @@ def sendAuthenticatedConfidential.pre
   (sender receiver : Participant)
   (msg : Bytes) (tr:ProofTrace)
   := -- has to be ensured by higher layer, mainly concerning message label
-      msg.KnowableBy (CommunicationLabel receiver) tr
+      msg.KnowableBy (CommunicationLabel sender receiver msg) tr
       ∧ CommunicationInvariants.authenticated tr sender receiver msg
       ∧ CommunicationInvariants.confidential tr sender receiver msg
 
@@ -558,7 +571,7 @@ theorem sendAuthenticatedConfidential.proof
     (sendAuthenticatedConfidential sender receiver msg)
     (fun tr =>
       -- has to be ensured by higher layer, mainly concerning message label
-      msg.KnowableBy (CommunicationLabel receiver) tr
+      msg.KnowableBy (CommunicationLabel sender receiver msg) tr
       ∧ CommunicationInvariants.authenticated tr sender receiver msg
       ∧ CommunicationInvariants.confidential tr sender receiver msg)
     (fun i tr => authenticatedConfidentialMessageSentAt tr.erase sender receiver msg i)
@@ -586,8 +599,7 @@ theorem sendAuthenticatedConfidential.proof
     . grind
     . grind
     . grind [Label.canFlow_trans, CommunicationLabel_canflow_CommunicationLabelInflight]
-  unfold authenticatedConfidentialMessageSentAt
-  have h_at?_x : tr.at? x = some entry := by assumption
+  unfold authenticatedConfidentialMessageSentAt authenticatedConfidentialMessageSentWithAt
   grind
 end
 
@@ -609,7 +621,8 @@ def receiveAuthenticatedConfidential.post
       ( authenticatedConfidentialMessageSentAt tr.erase sender receiver msg handle ∧
         CommunicationInvariants.authenticated tr sender receiver msg ∧
         CommunicationInvariants.confidential tr sender receiver msg ∧
-        msg.KnowableBy (CommunicationLabel receiver) tr
+        -- TODO: restrict to inflight label
+        msg.KnowableBy (CommunicationLabel sender receiver msg) tr
       ) ∨ (
         authenticatedConfidentialMessageSentByAttackerAt tr.erase sender receiver msg handle ∧
         msg.Publishable tr

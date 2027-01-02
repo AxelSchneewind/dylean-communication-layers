@@ -95,31 +95,33 @@ abbrev single_message_state_label (sender receiver: Participant) (msg : single_m
 public
 abbrev single_message_label
   (sender receiver : Participant) (msg : single_message) : Label :=
-      (CommunicationLabel receiver).join
+      (CommunicationLabel sender receiver msg.payload).join
       (single_message_state_label sender receiver msg)
 
-public
+public section canflow_theorems
+omit [ExecTrace.Has TracePart.Exec]
+
 theorem single_message_label_canflow_send_state
+  (sender receiver : Participant) (msg : single_message) (tr : ExecTrace)
   : (single_message_label sender receiver msg).CanFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
   := by
     simp[Label.CanFlow, single_message_label, single_message_state_label, single_message_send_state_label]
     grind
 
-public
 theorem single_message_label_canflow_receive_state
+  (sender receiver : Participant) (msg : single_message) (tr : ExecTrace)
   : (single_message_label sender receiver msg).CanFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
   := by
     simp[Label.CanFlow, single_message_label, single_message_state_label, single_message_receive_state_label]
     grind
 
-public
 theorem single_message_label_canflow_communication_label
-  : (single_message_label sender receiver msg).CanFlow (CommunicationLabel receiver) tr
+  (sender receiver : Participant) (msg : single_message) (tr : ExecTrace)
+  : (single_message_label sender receiver msg).CanFlow (CommunicationLabel sender receiver msg.payload) tr
   := by
     simp[single_message_label, single_message_state_label, single_message_receive_state_label]
     grind
 
-public
 theorem single_message_label_canflow_PersistentLocalState_label_sender
   (sender receiver : Participant)  (msg : single_message) (tr : ExecTrace)
   : (single_message_label sender receiver msg).CanFlow (PersistentLocalState.label sender ({receiver, msg}:single_message_send_state)) tr
@@ -127,7 +129,6 @@ theorem single_message_label_canflow_PersistentLocalState_label_sender
     simp[Label.CanFlow, single_message_label, single_message_state_label, single_message_send_state_label]
     grind
 
-public
 theorem single_message_label_canflow_PersistentLocalState_label_receiver
   (sender receiver : Participant) (msg : single_message) (tr : ExecTrace)
   : (single_message_label sender receiver msg).CanFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
@@ -142,6 +143,8 @@ theorem single_message_label_canflow_PersistentLocalState_label
     ∧ (single_message_label sender receiver msg).CanFlow (PersistentLocalState.label receiver ({msg}:single_message_receive_state)) tr
   := by
     grind[single_message_label_canflow_PersistentLocalState_label_sender, single_message_label_canflow_PersistentLocalState_label_receiver]
+
+end canflow_theorems
 
 end Labels
 
@@ -231,7 +234,7 @@ theorem receiveAuthenticatedConfidentialPost_implies_receive_event_invariant
       . grind
       . simp at comp
         right
-        suffices  participantAuthenticationCompromised ((tr.erase).prefix handle) sender by grind
+        suffices participantAuthenticationCompromised ((tr.erase).prefix handle) sender by grind[participantAuthenticationCompromised.mono]
         apply authenticationCompromised_from_SentByAttackerAt
         . assumption
         . assumption

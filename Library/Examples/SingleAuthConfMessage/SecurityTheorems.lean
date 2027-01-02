@@ -56,10 +56,11 @@ theorem confidentiality
         tr.EventLoggedAt ({sender, receiver, msg} : single_message_send_event) send_time →
         msg.payload.AttackerKnows tr →
         (
-          -- TODO: get stronger assertion: msg_handle = send_time as message is only sent once
-          ∃ msg_handle, messageConfidentialityCompromised tr receiver msg_handle
-          ∨ ∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr
-          ∨ ∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr
+          -- TODO: get stronger assertion: link nonce to message
+          participantConfidentialityCompromised tr receiver
+          ∨ (∃ nonce, singleMessageConfidentialityCompromised tr receiver nonce)
+          ∨ (∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr)
+          ∨ (∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr)
         )
     ) := by
       -- requires Trace.invariant_of_reachable.Part for Communication
@@ -76,7 +77,10 @@ theorem confidentiality
       simp[Label.isCorrupt_join] at this
       simp[CommunicationLabel, single_message_send_state_label, single_message_receive_state_label] at this
       obtain conf | send | recv := this
-      . grind
+      . simp[Communication.AuthenticatedConfidential.CommunicationLabelInflight] at conf
+        obtain ⟨ nonce, n | p ⟩ := conf
+        . left; assumption
+        . right; left; exists nonce
       -- . obtain ⟨handle, ⟨ payload, sender, receiver⟩, ⟨entry_at, recv_eq, comp ⟩ ⟩ := conf
       --   rename_i confidentiality_nonce
       --   cases comp
@@ -109,9 +113,10 @@ theorem message_authentication_and_confidentiality
         msg.payload.AttackerKnows tr →
         (
           -- TODO: get stronger assertion: msg_handle = send_time as message is only sent once
-          ∃ msg_handle, messageConfidentialityCompromised tr receiver msg_handle
-          ∨ ∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr
-          ∨ ∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr
+          participantConfidentialityCompromised tr receiver
+          ∨ (∃ nonce, singleMessageConfidentialityCompromised tr receiver nonce)
+          ∨ (∃ s r, PersistentLocalState.LocalStateCompromised s ({receiver:=r, msg:=msg}: single_message_send_state) tr)
+          ∨ (∃ r, PersistentLocalState.LocalStateCompromised r ({msg:=msg}: single_message_receive_state) tr)
         )
     ) := by
       intro tr reach
