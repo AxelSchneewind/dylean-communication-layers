@@ -231,6 +231,8 @@ theorem ProtocolRun_properties:
   let tr := res.snd.val
   let ⟨msg1, msg2⟩ := res.fst.get (by native_decide)
   tr.Reachable transitionSystem ∧
+  res.fst.isSome ∧
+  ∃ msg1 msg2, res.fst = some ⟨msg1, msg2⟩ ∧
   ∃ (tr1 tr2 tr3: Nat),
     authenticatedConfidentialMessageSentAt tr alice bob msg1 tr1
     ∧ authenticatedConfidentialMessageSentAt tr alice bob msg2 tr2
@@ -242,9 +244,20 @@ theorem ProtocolRun_properties:
     let send_time_1 := 3
     let send_time_2 := 11
     let comp_time   := 4
-    refine ⟨ ?_, send_time_1, send_time_2, comp_time, ?_, ?_, ?_, ?_, ?_ ⟩
+
+    split
+
+    -- get bytes
+    let : res.fst.isSome := by grind
+    let msg1 := (res.fst.get (by assumption)).fst
+    let msg2 := (res.fst.get (by assumption)).snd
+    refine ⟨ ?_, ?_, msg1, msg2, ?_, ?_ ⟩
     . apply Traceful.reachable_of_preservesReachability ProtocolRun_preservesReachability
       grind
+    . assumption
+    . grind
+
+    refine ⟨ send_time_1, send_time_2, comp_time, ?_, ?_, ?_, ?_, ?_ ⟩
     . simp[authenticatedConfidentialMessageSentAt, authenticatedConfidentialMessageSentWithAt]
       exists send_time_1
       native_decide
@@ -257,26 +270,25 @@ theorem ProtocolRun_properties:
       apply Trace.attackerKnows_of_messageSentAt _ _ comp_time.succ
       simp[Trace.messageSentAt_iff_messageSentAt?_eq_some]
       native_decide
-    . -- bytes were sent after compromise event
-      sorry
-      -- apply attackerKnows_of_compromised_then_MessageSentAt res.snd.val alice bob _ send_time_2 comp_time _
-      -- . simp[authenticatedConfidentialMessageSentAt, authenticatedConfidentialMessageSentWithAt]
-      --   exists 11
-      --   native_decide
-      -- . simp[messageConfidentialityCompromisedAt]
-      --   cases h:res.fst
-      --   . -- run failed: would impliy reachability is false
-      --     sorry
-      --   let ⟨msg1, msg2⟩ := res.fst.get (by grind)
-      --   let entry := ({ sender:=alice, receiver:=bob, payload:=msg2, info:={confidentiality_nonce:=11, from_attacker:=false} } : Communication.AuthenticatedConfidential.TracePart.Exec)
-      --   exists entry
-      --   refine ⟨?_,?_,?_⟩
-      --   . -- native_decide
-      --     sorry
-      --   . grind
-      --   . left
-      --     simp[participantConfidentialityCompromisedAt]
-      --     native_decide
+    -- bytes were sent after compromise event
+    sorry
+    -- apply attackerKnows_of_compromised_then_MessageSentAt res.snd.val alice bob _ send_time_2 comp_time _
+    -- . simp[messageConfidentialityCompromisedAt]
+    --   let msg2 := (res.fst.get (by native_decide)).snd
+    --   let info : TransferInfo := {confidentiality_nonce:=11, from_attacker:=false}
+    --   refine ⟨alice, ?_, ?_, ?_⟩
+    --   . exact msg2
+    --   . exact info
+    --   let entry := ({ sender:=alice, receiver:=bob, payload:=msg2, info } : Communication.AuthenticatedConfidential.TracePart.Exec)
+    --   refine ⟨?_,?_⟩
+    --   . simp [authenticatedConfidentialMessageSentWithAt]
+    --     native_decide
+    --   . left
+    --     simp[participantConfidentialityCompromisedAt]
+    --     native_decide
+    -- . simp[authenticatedConfidentialMessageSentAt, authenticatedConfidentialMessageSentWithAt]
+    --   exists 11
+    --   native_decide
 
     done
 
