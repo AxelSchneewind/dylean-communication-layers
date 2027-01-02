@@ -7,8 +7,8 @@ public import Library.Examples.SingleConfMessage.SecurityTheorems
 import Library.Examples.SingleConfMessage.Instance
 public meta import Library.Examples.SingleConfMessage.Instance
 
-import all DyleanExtensions.Bytes.AttackerKnowledge
-import all DyleanExtensions.Trace.BaseAttackerKnowledge
+import all DY.Bytes.AttackerKnowledge
+import all DY.Trace.BaseAttackerKnowledge
 import all DY.Misc.Fixpoint
 
 import all DY.Actions.PersistentLocalState

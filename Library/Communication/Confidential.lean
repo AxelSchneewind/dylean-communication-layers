@@ -6,7 +6,7 @@ public import DY.Label.Basic
 public import DY.Actions.PersistentLocalState
 import DY.Meta.Step
 
-import all DyleanExtensions.Trace.BaseAttackerKnowledge
+import all DY.Trace.BaseAttackerKnowledge
 import all DY.Trace.Invariant
 import all DY.Trace.Manipulation
 import all DY.Actions.ProtocolEvent
@@ -377,6 +377,12 @@ where
     dsimp only[Trace.Invariant.Part.Invariant] at invBefore
     simp[TracePart.baseAttackerKnows, ProofTrace.Part.erase] at AttackerKnows
     let ⟨ b_eq_entry, comp ⟩ := AttackerKnows
+    suffices b.Publishable trBefore by
+      simp[Bytes.Publishable]
+      constructor
+      . have := Bytes.Invariant.mono_fast b trBefore (trBefore.append entry) (by grind[Trace.le_append]) (by grind)
+        grind
+      grind[Trace.erase_append, Trace.le_append]
     unfold Bytes.Publishable
     constructor
     . grind
@@ -413,7 +419,9 @@ where
 
 public
 instance AttackerLearns.baseAttackerKnowledgeTheorem
-  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [Bytes.Invariants.Def]
+  [Bytes.Invariants.Lawful]
   [ExecTrace has%  Confidential]
   [ProofTrace.Has Confidential.TracePart.Proof]
   [Trace.Invariant.Part   Confidential.TracePart.Proof]
@@ -429,6 +437,15 @@ instance AttackerLearns.baseAttackerKnowledgeTheorem
 where
   pf trBefore entry b := by
     intro invBefore AttackerKnows
+
+    -- TODO: make reusable
+    suffices b.Publishable trBefore by
+      simp[Bytes.Publishable]
+      constructor
+      . have := Bytes.Invariant.mono_fast b trBefore (trBefore.append entry) (by grind[Trace.le_append]) (by grind)
+        grind
+      grind[Trace.erase_append, Trace.le_append]
+
     simp [Trace.Invariant.Part.Invariant] at invBefore
     simp [AttackerLearns.TracePart.baseAttackerKnows, ProofTrace.Part.erase] at AttackerKnows
     let ⟨ comp_entry, comp_entry_at, sender, send_handle, sent ⟩ := AttackerKnows

@@ -4,6 +4,7 @@ public import DY.Trace
 public import DY.Bytes
 public import DY.Label.Basic
 public import DY.Actions.PersistentLocalState
+public import DY.Actions.Random
 import DY.Meta.Step
 
 import all DY.Trace.Invariant

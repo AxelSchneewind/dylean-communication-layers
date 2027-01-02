@@ -4,7 +4,7 @@ module
 import DY.Meta
 import DY.Meta.Utils
 import DY.Actions.PersistentLocalState
-import all DyleanExtensions.Bytes.AttackerKnowledge
+import all DY.Bytes.AttackerKnowledge
 import all DY.Trace.Invariant
 import all DY.Label.Labels
 public import Library.Examples.SingleAuthConfMessage.Specification

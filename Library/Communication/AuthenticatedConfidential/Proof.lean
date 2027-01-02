@@ -9,7 +9,7 @@ import all Library.Communication.AuthenticatedConfidential.Invariants
 public import Library.Communication.AuthenticatedConfidential.Api
 import all Library.Communication.AuthenticatedConfidential.Api
 
-public import DyleanExtensions.Bytes.Invariants
+public import DY.Bytes.Invariants
 
 public meta import DY.Meta.Step.Init
 
@@ -43,6 +43,15 @@ where
     simp [Trace.Invariant.Part.Invariant] at invBefore
     simp [TracePart.baseAttackerKnows, ProofTrace.Part.erase] at AttackerKnows
     let ⟨ b_eq_entry, comp ⟩ := AttackerKnows
+
+    -- TODO: make reusable
+    suffices b.Publishable trBefore by
+      simp[Bytes.Publishable]
+      constructor
+      . have := Bytes.Invariant.mono_fast b trBefore (trBefore.append entry) (by grind[Trace.le_append]) (by grind)
+        grind
+      grind[Trace.erase_append, Trace.le_append]
+
     unfold Bytes.Publishable
     constructor
     . grind

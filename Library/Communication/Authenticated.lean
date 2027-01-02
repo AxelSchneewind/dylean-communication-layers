@@ -9,7 +9,7 @@ public import DyleanExtensions.Trace.Basic
 public import DyleanExtensions.Trace.Reachability
 public import DyleanExtensions.Manipulation
 public import DyleanExtensions.Actions.ProtocolEvent
-public import DyleanExtensions.Bytes.AttackerKnowledge
+public import DY.Bytes.AttackerKnowledge
 
 namespace DY.Communication.Authenticated
 
@@ -288,7 +288,9 @@ theorem authenticatedMessageSentAt_imp_CommunicationInvariants
 
 public
 instance baseAttackerKnowledgeTheorem
-  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
+  [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+  [Bytes.Invariants.Def]
+  [Bytes.Invariants.Lawful]
   [CommunicationInvariants]
   [ExecTrace has% Compromise]
   [ProofTrace has% Compromise]
@@ -301,6 +303,15 @@ instance baseAttackerKnowledgeTheorem
 where
   pf trBefore entry b := by
     intro invBefore AttackerKnows
+
+    -- TODO: make reusable
+    suffices b.Publishable trBefore by
+      simp[Bytes.Publishable]
+      constructor
+      . have := Bytes.Invariant.mono_fast b trBefore (trBefore.append entry) (by grind[Trace.le_append]) (by grind)
+        grind
+      grind[Trace.erase_append, Trace.le_append]
+
     simp [Trace.Invariant.Part.Invariant] at invBefore
     simp [TracePart.baseAttackerKnows, ProofTrace.Part.erase] at AttackerKnows
     rw [←AttackerKnows]
