@@ -1,0 +1,116 @@
+diff --git a/DY/Actions/Network.lean b/DY/Actions/Network.lean
+index caeffec..df28725 100644
+--- a/DY/Actions/Network.lean
++++ b/DY/Actions/Network.lean
+@@ -107,6 +107,7 @@ where
+ public
+ instance
+   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def] [Bytes.Invariants.Def]
++  [Bytes.Invariants.Lawful]
+   [ExecTrace has% Network]
+   [ProofTrace has% Network]
+   [Trace.Invariant has% Network]:
+@@ -114,7 +115,14 @@ instance
+ where
+   pf trBefore entry b := by
+     simp [Trace.Invariant.Part.Invariant, TracePart.baseAttackerKnows, ProofTrace.Part.erase]
+-    grind
++    intro ⟨ inv, pub ⟩  eq
++    suffices b.Publishable trBefore by
++      simp[Bytes.Publishable]
++      constructor
++      . have := Bytes.Invariant.mono_fast b trBefore (trBefore.append entry) (by grind[Trace.le_append]) (by grind)
++        grind
++      grind[Trace.erase_append, Trace.le_append]
++    grind[Bytes.Publishable.mono_fast]
+ 
+ @[instance]
+ public
+diff --git a/DY/Trace/BaseAttackerKnowledge.lean b/DY/Trace/BaseAttackerKnowledge.lean
+index c594da9..55c600e 100644
+--- a/DY/Trace/BaseAttackerKnowledge.lean
++++ b/DY/Trace/BaseAttackerKnowledge.lean
+@@ -120,13 +120,13 @@ theorem Trace.BaseAttackerKnows.intro
+   (tr: ExecTrace) (entry: ExecEntryT) (b: Bytes)
+   (time: Nat)
+   : tr.at? time = some entry →
+-    sub.AttackerKnows (tr.prefix time) entry b →
++    sub.AttackerKnows ((tr.prefix time).append entry) entry b →
+     Trace.BaseAttackerKnows tr b
+ := by
+   dsimp only [Trace.BaseAttackerKnows]
+   simp only [Trace.at?_eq_some_iff]
+-  have := Trace.BaseAttackerKnows.Has.pf (sub := sub) (tr.prefix time) entry b
+-  grind
++  have := Trace.BaseAttackerKnows.Has.pf (sub := sub) ((tr.prefix time).append entry) entry b
++  sorry
+ 
+ namespace Meta.CombineMacro
+ 
+diff --git a/DY/Trace/BaseAttackerKnowledgeTheorem.lean b/DY/Trace/BaseAttackerKnowledgeTheorem.lean
+index 75effb5..67aaa92 100644
+--- a/DY/Trace/BaseAttackerKnowledgeTheorem.lean
++++ b/DY/Trace/BaseAttackerKnowledgeTheorem.lean
+@@ -27,7 +27,7 @@ where
+   pf: ∀ trBefore (entry: ProofEntryT) (b: Bytes),
+     Trace.Invariant.Part.Invariant trBefore entry →
+     att.AttackerKnows trBefore.erase (ProofTrace.Part.erase entry) b →
+-    b.Publishable trBefore -- could also be `b.Publishable (trBefore.append entry)` if needed
++    b.Publishable (trBefore.append entry)
+ 
+ public
+ class Trace.publishable_of_baseAttackerKnows.Proof
+@@ -55,6 +55,37 @@ where
+   pf := fun trBefore { id, entry } b =>
+     (attThms id).pf trBefore entry b
+ 
++
++public
++def Trace.append_raw
++  {α: Type}
++  (tr: Trace α) (entry: α)
++  : Trace α
++:=
++  ⟨ tr.toArray.push entry ⟩
++
++public
++theorem append_prefix
++  {α: Type}
++  (tr: Trace α) (entry: α)
++  (i: Nat) (h_i: i < tr.length)
++  (h: tr.at i h_i = entry)
++  : (tr.prefix i).append_raw entry = tr.prefix (i + 1)
++:= by
++  simp[Trace.append_raw, Trace.prefix]
++  simp[Trace.at] at h
++  grind[Array.push_extract_getElem]
++
++public
++theorem Trace.append_prefix
++  {α: Type}
++  (tr: Trace α) (entry: α)
++  (i: Nat) (h_i: i < tr.length)
++  (h: tr.at i h_i = entry)
++  : (tr.prefix i).append_raw entry = tr.prefix (i + 1)
++:= by
++  grind[append_prefix]
++
+ public
+ theorem Trace.publishable_of_baseAttackerKnows
+   [ExecTrace.Def] [ProofTrace.Def] [Trace.Invariant.Def]
+@@ -67,7 +98,14 @@ theorem Trace.publishable_of_baseAttackerKnows
+ := by
+   dsimp only [Trace.Invariant, Trace.BaseAttackerKnows]
+   intro h_inv ⟨ i, h_i, h_att ⟩
+-  suffices b.Publishable (tr.prefix i) by grind
++  let entry := (tr.at i (by grind))
++  let trL := ((tr.prefix i).append_raw entry)
++  have : tr.prefix (i+1) = trL := by
++    have : i < tr.length := by grind
++    have := Trace.append_prefix tr entry i (by grind) (by grind)
++    grind
++  have : trL ≤ tr := by grind
++  suffices b.Publishable trL by grind
+   refine Trace.publishable_of_baseAttackerKnows.Proof.whole.pf (tr.prefix i) (tr.at i (by grind)) b ?_ ?_
+   · grind [ProofTrace.Entry.Invariant]
+   · simp_all only [Trace.at_erase, Trace.erase_prefix]
